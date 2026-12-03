@@ -20,6 +20,9 @@ class PreferencesManager(context: Context) {
     private val challanListAdapter = moshi.adapter<List<ChallanEntity>>(
         Types.newParameterizedType(List::class.java, ChallanEntity::class.java)
     )
+    private val remoteNotificationsListAdapter = moshi.adapter<List<RemoteNotificationItem>>(
+        Types.newParameterizedType(List::class.java, RemoteNotificationItem::class.java)
+    )
 
     private val _studentIdFlow = MutableStateFlow(getStudentId())
     val studentIdFlow: StateFlow<String> = _studentIdFlow.asStateFlow()
@@ -358,6 +361,24 @@ class PreferencesManager(context: Context) {
         }
     }
 
+    fun saveCachedRemoteNotifications(items: List<RemoteNotificationItem>) {
+        try {
+            val json = remoteNotificationsListAdapter.toJson(items)
+            prefs.edit().putString(KEY_CACHED_REMOTE_NOTIFICATIONS, json).commit()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun getCachedRemoteNotifications(): List<RemoteNotificationItem> {
+        val json = prefs.getString(KEY_CACHED_REMOTE_NOTIFICATIONS, "").orEmpty()
+        if (json.isEmpty()) return emptyList()
+        return try {
+            remoteNotificationsListAdapter.fromJson(json).orEmpty()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     companion object {
         private const val KEY_STUDENT_ID = "student_id"
         private const val KEY_PASSWORD = "student_password"
@@ -384,5 +405,6 @@ class PreferencesManager(context: Context) {
         private const val KEY_HAS_PROMPTED_AUTO_SYNC = "has_prompted_auto_sync"
         private const val KEY_NOTIFICATION_POPUP_SHOWN_MAP = "remote_notification_popup_shown_map"
         private const val KEY_NOTIFICATION_BAR_SHOWN_MAP = "remote_notification_bar_shown_map"
+        private const val KEY_CACHED_REMOTE_NOTIFICATIONS = "cached_remote_notifications_json"
     }
 }

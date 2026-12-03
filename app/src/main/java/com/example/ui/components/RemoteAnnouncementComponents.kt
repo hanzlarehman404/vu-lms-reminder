@@ -59,7 +59,10 @@ import com.example.ui.theme.VuWarningAmber
 import java.util.Locale
 
 sealed class ManualNotificationsUiState {
-    data class Loaded(val items: List<RemoteNotificationItem>) : ManualNotificationsUiState()
+    data class Loaded(
+        val items: List<RemoteNotificationItem>,
+        val isCachedFallback: Boolean = false
+    ) : ManualNotificationsUiState()
     data class Error(val message: String) : ManualNotificationsUiState()
 }
 
@@ -554,6 +557,24 @@ fun UpcomingNoticesDialog(
                     }
 
                     is ManualNotificationsUiState.Loaded -> {
+                        if (state.isCachedFallback && state.items.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = VuWarningAmber.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, VuWarningAmber.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("cached_notices_fallback_badge")
+                            ) {
+                                Text(
+                                    text = "Offline mode — showing last fetched notices from GitHub",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
                         if (state.items.isEmpty()) {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),

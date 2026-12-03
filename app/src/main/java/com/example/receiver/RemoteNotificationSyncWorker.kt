@@ -19,13 +19,16 @@ class RemoteNotificationSyncWorker(
             val networkService = VuLmsNetworkService()
             val result = networkService.fetchRemoteNotifications()
             if (result.isSuccess) {
+                val rawItems = result.getOrNull().orEmpty()
+                val prefs = PreferencesManager(applicationContext)
+                prefs.saveCachedRemoteNotifications(rawItems)
+
                 val now = System.currentTimeMillis()
                 val versionCode = BuildConfig.VERSION_CODE
-                val eligible = result.getOrNull().orEmpty()
+                val eligible = rawItems
                     .filter { it.isCurrentlyEligible(nowMillis = now, currentVersionCode = versionCode) }
                     .sortedByDescending { it.priority }
 
-                val prefs = PreferencesManager(applicationContext)
                 RemoteNotificationScheduler.dispatchSystemNotificationsIfEligible(
                     context = applicationContext,
                     eligibleItems = eligible,

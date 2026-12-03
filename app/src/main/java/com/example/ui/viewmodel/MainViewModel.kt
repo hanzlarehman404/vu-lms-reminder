@@ -51,8 +51,10 @@ data class DashboardStats(
     val nearestUpcoming: ActivityEntity? = null
 )
 
-class MainViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = VuLmsRepository(application)
+class MainViewModel @JvmOverloads constructor(
+    application: Application,
+    private val repository: VuLmsRepository = VuLmsRepository(application)
+) : AndroidViewModel(application) {
     private val prefs: PreferencesManager = repository.getPreferences()
 
     val isLoggedIn: StateFlow<Boolean> = prefs.isLoggedInFlow
@@ -173,7 +175,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             "Assignment" to filteredByStatus.count { it.activityType.equals("Assignment", true) },
             "Quiz" to filteredByStatus.count { it.activityType.equals("Quiz", true) },
             "GDB" to filteredByStatus.count { it.activityType.equals("GDB", true) },
-            "Practical" to filteredByStatus.count { it.activityType.equals("Practical", true) }
+            "Practical" to filteredByStatus.count { it.activityType.equals("Practical", true) },
+            "Activity" to filteredByStatus.count { !it.isCoreTrackedActivity() }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -226,6 +229,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val matchesType = when (actType) {
                 "All" -> true
+                "Activity" -> !item.isCoreTrackedActivity()
                 else -> item.activityType.equals(actType, ignoreCase = true)
             }
 
@@ -238,6 +242,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
+        hydrateCachedNotifications()
         if (prefs.isLoggedIn()) {
             if (prefs.hasPromptedAutoSync()) {
                 if (prefs.isAutoSyncOnLaunch()) {
@@ -249,6 +254,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         checkForAppUpdates()
         fetchRemoteNotifications(isManual = false)
+    }
+
+    private fun hydrateCachedNotifications(nowMillis: Long = System.currentTimeMillis()) {
+        val cachedEligible = filterEligibleNotifications(repository.getCachedRemoteNotifications(), nowMillis)
+        if (cachedEligible.isNotEmpty()) {
+            _allUpcomingNotifications.value = cachedEligible
+            _activeBannerNotifications.value = cachedEligible.filter { it.showBanner }
+        }
+    }
+
+    private fun filterEligibleNotifications(
+        items: List<RemoteNotificationItem>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<RemoteNotificationItem> {
+        val versionCode = BuildConfig.VERSION_CODE
+        return items
+            .filter { it.isCurrentlyEligible(nowMillis = nowMillis, currentVersionCode = versionCode) }
+            .sortedByDescending { it.priority }
     }
 
     fun setAutoSyncChoice(enabled: Boolean) {
@@ -483,12 +506,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             try {
                 val result = repository.fetchRemoteNotifications()
+                val now = System.currentTimeMillis()
                 if (result.isSuccess) {
-                    val now = System.currentTimeMillis()
-                    val versionCode = BuildConfig.VERSION_CODE
-                    val eligible = result.getOrNull().orEmpty()
-                        .filter { it.isCurrentlyEligible(nowMillis = now, currentVersionCode = versionCode) }
-                        .sortedByDescending { it.priority }
+                    val eligible = filterEligibleNotifications(result.getOrNull().orEmpty(), now)
 
                     _allUpcomingNotifications.value = eligible
                     _activeBannerNotifications.value = eligible.filter { it.showBanner }
@@ -510,10 +530,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (isManual) {
                         _manualNotificationsState.value = ManualNotificationsUiState.Loaded(eligible)
                     }
-                } else if (isManual) {
-                    _manualNotificationsState.value = ManualNotificationsUiState.Error(
-                        "Unable to reach GitHub right now. Please check your internet connection and try again."
-                    )
+                } else {
+                    applyCachedNotificationsFallback(nowMillis = now, isManual = isManual)
                 }
             } finally {
                 if (isManual) {
@@ -521,6 +539,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     isAutoFetchingNotifications = false
                 }
+            }
+        }
+    }
+
+    private fun applyCachedNotificationsFallback(
+        nowMillis: Long = System.currentTimeMillis(),
+        isManual: Boolean = false
+    ) {
+        val cachedEligible = filterEligibleNotifications(repository.getCachedRemoteNotifications(), nowMillis)
+        _allUpcomingNotifications.value = cachedEligible
+        _activeBannerNotifications.value = cachedEligible.filter { it.showBanner }
+
+        if (!isManual && _activePopupNotification.value == null) {
+            val popupCandidate = cachedEligible.firstOrNull { item ->
+                item.showPopup && prefs.canShowNotificationPopup(item, nowMillis = nowMillis)
+            }
+            if (popupCandidate != null) {
+                _activePopupNotification.value = popupCandidate
+            }
+        }
+
+        if (isManual) {
+            _manualNotificationsState.value = if (cachedEligible.isNotEmpty()) {
+                ManualNotificationsUiState.Loaded(cachedEligible, isCachedFallback = true)
+            } else {
+                ManualNotificationsUiState.Error(
+                    "Unable to reach GitHub right now. Please check your internet connection and try again."
+                )
             }
         }
     }

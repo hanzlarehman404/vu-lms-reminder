@@ -43,6 +43,7 @@ class AlarmBroadcastReceiver : BroadcastReceiver() {
                         }
 
                         val available = db.activityDao().getAvailablePendingActivitiesSync(now)
+                            .filter { it.supportsReminders() }
                         val todayDueCount = available.count { it.isDueToday(now) }
                         val tomorrowCount = if (prefs.isNextDayRoutineEnabled()) {
                             available.count { it.isDueTomorrow(now) }
@@ -67,6 +68,7 @@ class AlarmBroadcastReceiver : BroadcastReceiver() {
                         }
 
                         val available = db.activityDao().getAvailablePendingActivitiesSync(now)
+                            .filter { it.supportsReminders() }
                         val todayDueCount = available.count { it.isDueToday(now) }
 
                         notificationHelper.showMiddayCheckNotification(
@@ -88,6 +90,7 @@ class AlarmBroadcastReceiver : BroadcastReceiver() {
                         }
 
                         val available = db.activityDao().getAvailablePendingActivitiesSync(now)
+                            .filter { it.supportsReminders() }
                         val todayDueActivities = available.filter { it.isDueToday(now) }
 
                         for (activity in todayDueActivities) {
@@ -104,7 +107,7 @@ class AlarmBroadcastReceiver : BroadcastReceiver() {
                         val isUrgent = intent.getBooleanExtra(EXTRA_IS_URGENT, false)
                         val activity = db.activityDao().getActivityById(activityId) ?: return@launch
 
-                        if (activity.isCompleted || activity.endDate <= now) {
+                        if (!activity.supportsReminders() || activity.isCompleted || activity.endDate <= now) {
                             return@launch
                         }
 

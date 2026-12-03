@@ -99,9 +99,9 @@ class AlarmScheduler(private val context: Context) {
     }
 
     fun scheduleActivityReminders(activity: ActivityEntity) {
-        // Obey rule: No notification if completed, if past, or if not yet available
+        // Obey rule: No notification/alarm for non-4 activities, completed, or expired items
         val now = System.currentTimeMillis()
-        if (activity.isCompleted || activity.endDate <= now) {
+        if (!activity.supportsReminders() || activity.isCompleted || activity.endDate <= now) {
             cancelAlarmsForActivity(activity.id)
             return
         }
@@ -128,17 +128,33 @@ class AlarmScheduler(private val context: Context) {
     }
 
     fun cancelAlarmsForActivity(activityId: String) {
-        val requestCode = (activityId.hashCode() xor 9999).coerceAtLeast(0)
-        val intent = Intent(context, AlarmBroadcastReceiver::class.java)
-        val pi = PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        val requestCodes = listOf(
+            (activityId.hashCode() xor 9999).coerceAtLeast(0),
+            (activityId.hashCode() xor 8888).coerceAtLeast(0)
         )
-        if (pi != null) {
-            alarmManager.cancel(pi)
-            pi.cancel()
+        for (requestCode in requestCodes) {
+            val actionIntent = Intent(context, AlarmBroadcastReceiver::class.java).apply {
+                action = AlarmBroadcastReceiver.ACTION_ACTIVITY_ALARM
+            }
+            PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                actionIntent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )?.let { pi ->
+                alarmManager.cancel(pi)
+                pi.cancel()
+            }
+            val legacyIntent = Intent(context, AlarmBroadcastReceiver::class.java)
+            PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                legacyIntent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )?.let { pi ->
+                alarmManager.cancel(pi)
+                pi.cancel()
+            }
         }
     }
 
@@ -181,7 +197,7 @@ class AlarmScheduler(private val context: Context) {
         scheduleRoutines()
         val now = System.currentTimeMillis()
         for (activity in activities) {
-            if (!activity.isCompleted && activity.endDate > now && activity.isAvailable(now)) {
+            if (activity.supportsReminders() && !activity.isCompleted && activity.endDate > now && activity.isAvailable(now)) {
                 scheduleActivityReminders(activity)
             } else {
                 cancelAlarmsForActivity(activity.id)

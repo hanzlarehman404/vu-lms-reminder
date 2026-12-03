@@ -16,11 +16,15 @@ import android.os.VibratorManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Close
@@ -34,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.PreferencesManager
 import com.example.data.repository.VuLmsRepository
 import com.example.receiver.NotificationHelper
+import com.example.ui.screens.VuLmsWebViewActivity
 import com.example.ui.theme.VuLmsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +63,7 @@ class UrgentAlarmActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         // Setup wake up & show when locked
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -110,10 +117,8 @@ class UrgentAlarmActivity : ComponentActivity() {
                     },
                     onOpenLms = {
                         stopAlarm()
-                        val targetUrl = url.ifEmpty { "https://vulms.vu.edu.pk/" }
                         try {
-                            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
-                            startActivity(browserIntent)
+                            startActivity(VuLmsWebViewActivity.createIntent(this, url))
                         } catch (ignored: Exception) {}
                         finish()
                     }
@@ -260,16 +265,18 @@ fun UrgentAlarmScreen(
                     )
                 )
             )
-            .padding(24.dp)
+            .safeDrawingPadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Header Section
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -396,44 +403,59 @@ fun UrgentAlarmScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
                         onClick = { onSnooze(15) },
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
+                            .heightIn(min = 48.dp)
+                            .testTag("alarm_snooze_15_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF93C5FD))
                     ) {
                         Icon(Icons.Default.Snooze, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("15m", fontSize = 13.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Snooze 15m", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
 
                     OutlinedButton(
                         onClick = { onSnooze(30) },
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
+                            .heightIn(min = 48.dp)
+                            .testTag("alarm_snooze_30_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF93C5FD))
                     ) {
                         Icon(Icons.Default.Snooze, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("30m", fontSize = 13.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Snooze 30m", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
+                }
 
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFA1A1AA))
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Dismiss", fontSize = 13.sp)
-                    }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(min = 200.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("alarm_dismiss_button"),
+                    shape = RoundedCornerShape(24.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.08f),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Dismiss", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 

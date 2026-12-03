@@ -66,6 +66,15 @@ data class ActivityEntity(
     }
 
     /**
+     * Only the 4 trackable coursework categories (Assignment, Quiz, GDB, Practical)
+     * support automatic completion detection and notifications/alarms.
+     * Other activities are informational/calendar-only items.
+     */
+    fun isCoreTrackedActivity(): Boolean = ActivityType.isCoreTrackedLabel(activityType)
+
+    fun supportsReminders(): Boolean = isCoreTrackedActivity()
+
+    /**
      * Normalizes course and title for matching against HTML ToDo tables.
      * Example: "CS301: Assignment# 1" -> course="CS301", titleKey="assignment#1"
      */

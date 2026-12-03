@@ -330,8 +330,7 @@ fun DashboardScreen(
                         activity = stats.nearestUpcoming,
                         onOpenLms = { url ->
                             try {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url.ifEmpty { "https://vulms.vu.edu.pk" }))
-                                context.startActivity(intent)
+                                context.startActivity(VuLmsWebViewActivity.createIntent(context, url))
                             } catch (ignored: Exception) {}
                         }
                     )
@@ -480,7 +479,15 @@ fun DashboardScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChanged,
-                    placeholder = { Text("Search by course or title...", fontSize = 13.sp) },
+                    placeholder = {
+                        Text(
+                            text = "Search by course or title...",
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    },
+                    textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -493,7 +500,7 @@ fun DashboardScreen(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .defaultMinSize(minHeight = 56.dp)
                         .testTag("search_input")
                 )
             }
@@ -505,9 +512,11 @@ fun DashboardScreen(
                     "Assignment" to "📝 Assignments (${typeCounts["Assignment"] ?: 0})",
                     "Quiz" to "⚡ Quizzes (${typeCounts["Quiz"] ?: 0})",
                     "GDB" to "💬 GDBs (${typeCounts["GDB"] ?: 0})",
-                    "Practical" to "🧪 Practicals (${typeCounts["Practical"] ?: 0})"
+                    "Practical" to "🧪 Practicals (${typeCounts["Practical"] ?: 0})",
+                    "Activity" to "📌 Activity (${typeCounts["Activity"] ?: 0})"
                 )
                 LazyRow(
+                    modifier = Modifier.testTag("activity_type_filter_row"),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(types) { (typeKey, label) ->
@@ -516,7 +525,10 @@ fun DashboardScreen(
                             selected = isSelected,
                             onClick = { onActivityTypeSelected(typeKey) },
                             label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("type_filter_${typeKey.lowercase(Locale.US)}")
                         )
                     }
                 }
@@ -609,9 +621,7 @@ fun DashboardScreen(
                         onToggleCompletion = { done -> onToggleCompletion(act.id, done) },
                         onOpenLms = {
                             try {
-                                val url = act.url.ifEmpty { "https://vulms.vu.edu.pk" }
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                context.startActivity(intent)
+                                context.startActivity(VuLmsWebViewActivity.createIntent(context, act.url))
                             } catch (ignored: Exception) {}
                         },
                         onClick = { selectedActivityForDetail = act }

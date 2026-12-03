@@ -25,6 +25,7 @@ val VuDangerRed = Color(0xFFF4516C)
 val VuAccentPurple = Color(0xFFA901FF)
 val VuAccentMauve = Color(0xFFBA6574)
 val VuAccentBlue = Color(0xFF0000FF)
+val VuCardActionBlue = Color(0xFF2C4A70)
 
 // Category Colors with Emojis
 val CategoryAssignmentColor = Color(0xFFF56954)

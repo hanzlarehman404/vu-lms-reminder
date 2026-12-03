@@ -18,6 +18,7 @@ import com.example.R
 import com.example.data.model.ActivityEntity
 import com.example.data.model.ActivityType
 import com.example.data.model.RemoteNotificationItem
+import com.example.ui.screens.VuLmsWebViewActivity
 import java.util.Locale
 
 class NotificationHelper(private val context: Context) {
@@ -133,6 +134,7 @@ class NotificationHelper(private val context: Context) {
         hoursRemaining: Long,
         isUrgent: Boolean = false
     ) {
+        if (!activity.supportsReminders()) return
         val prefs = com.example.data.local.PreferencesManager(context)
         createNotificationChannels()
         val channelId = if (isUrgent) CHANNEL_URGENT_ID else activeDeadlineChannelId(prefs)
@@ -148,9 +150,9 @@ class NotificationHelper(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Action: Open VU LMS directly
-        val lmsIntent = Intent(Intent.ACTION_VIEW, Uri.parse(activity.url.ifEmpty { "https://vulms.vu.edu.pk" })).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        // Action: Open VU LMS directly inside authenticated in-app WebView
+        val lmsIntent = VuLmsWebViewActivity.createIntent(context, activity.url).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val lmsPendingIntent = PendingIntent.getActivity(
             context,

@@ -50,8 +50,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     ACTION_SNOOZE -> {
                         val activityId = intent.getStringExtra(EXTRA_ACTIVITY_ID)
                         if (!activityId.isNullOrEmpty()) {
-                            alarmScheduler.scheduleSnooze(activityId, 30)
-                            Log.d(TAG, "Snoozed activity alarm for 30 minutes: $activityId")
+                            val act = db.activityDao().getActivityById(activityId)
+                            if (act?.supportsReminders() == true) {
+                                alarmScheduler.scheduleSnooze(activityId, 30)
+                                Log.d(TAG, "Snoozed activity alarm for 30 minutes: $activityId")
+                            }
                         }
                     }
                 }

@@ -18,7 +18,18 @@ enum class ActivityType(
     val fullLabel: String
         get() = "$emoji $displayName"
 
+    val isCoreTracked: Boolean
+        get() = this == ASSIGNMENT || this == QUIZ || this == GDB || this == PRACTICAL
+
     companion object {
+        fun isCoreTrackedLabel(typeStr: String?): Boolean {
+            val trimmed = typeStr?.trim().orEmpty()
+            return trimmed.equals("Assignment", ignoreCase = true) ||
+                trimmed.equals("Quiz", ignoreCase = true) ||
+                trimmed.equals("GDB", ignoreCase = true) ||
+                trimmed.equals("Practical", ignoreCase = true)
+        }
+
         fun fromString(typeStr: String?, title: String? = "", url: String? = ""): ActivityType {
             val text = "${typeStr.orEmpty()} ${title.orEmpty()} ${url.orEmpty()}".lowercase()
             return when {

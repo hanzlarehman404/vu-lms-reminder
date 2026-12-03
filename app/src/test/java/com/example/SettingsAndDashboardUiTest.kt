@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -41,6 +42,7 @@ import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.OneBillPaymentDialog
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudentPortalScreen
+import com.example.receiver.UrgentAlarmScreen
 import com.example.ui.theme.VuLmsTheme
 import com.example.ui.viewmodel.DashboardStats
 import com.example.ui.viewmodel.LoginUiState
@@ -101,6 +103,54 @@ class SettingsAndDashboardUiTest {
         composeRule.onNodeWithTag("dashboard_greeting_header").assertIsDisplayed()
         composeRule.onNodeWithText("Hi Muhammad Hanzla,").assertIsDisplayed()
         composeRule.onNodeWithText("Have a look at your activities and upcoming deadlines.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `dashboard renders trailing Activity filter chip and dispatches selection`() {
+        var selectedType = "All"
+        composeRule.setContent {
+            VuLmsTheme {
+                DashboardScreen(
+                    stats = DashboardStats(allCount = 6, totalPending = 6),
+                    activities = emptyList(),
+                    selectedStatus = "Pending",
+                    selectedActivityType = selectedType,
+                    showUpcomingOnly = false,
+                    searchQuery = "",
+                    studentId = "BC230401234",
+                    studentName = "MUHAMMAD HANZLA",
+                    lastSyncTime = 0L,
+                    isSyncing = false,
+                    syncMessage = null,
+                    typeCounts = mapOf(
+                        "All" to 6,
+                        "Assignment" to 1,
+                        "Quiz" to 1,
+                        "GDB" to 1,
+                        "Practical" to 1,
+                        "Activity" to 2
+                    ),
+                    onStatusSelected = {},
+                    onActivityTypeSelected = { selectedType = it },
+                    onToggleUpcomingOnly = {},
+                    onSearchQueryChanged = {},
+                    onSyncNow = {},
+                    onClearSyncMessage = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("activity_type_filter_row")
+            .performScrollToNode(hasTestTag("type_filter_activity"))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("type_filter_activity").assertIsDisplayed()
+        composeRule.onNodeWithText("📌 Activity (2)").assertIsDisplayed()
+        composeRule.onNodeWithTag("type_filter_activity").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("Activity", selectedType)
     }
 
     @Test
@@ -256,11 +306,45 @@ class SettingsAndDashboardUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("VU Card Payment (IPG)").assertIsDisplayed()
+        composeRule.onNodeWithText("VU Card Payment").assertIsDisplayed()
         composeRule.onNodeWithText("Challan #2026111601 • PKR 15,500").assertIsDisplayed()
         composeRule.onNodeWithTag("card_payment_open_browser_button").assertIsDisplayed()
         composeRule.onNodeWithText("Open Bank URL").assertDoesNotExist()
         composeRule.onNodeWithText("Bank Alfalah gateway ready", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("IPG", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `challan card displays Pay with Card without IPG`() {
+        val sampleChallan = ChallanEntity(
+            challanNo = "2026111602",
+            challanType = "Semester Fee",
+            payableAmount = "18,000",
+            paidAmount = "0",
+            balance = "18,000",
+            dueDate = "2026-12-15",
+            paidDate = "Unpaid",
+            isPaid = false
+        )
+
+        composeRule.setContent {
+            VuLmsTheme {
+                com.example.ui.screens.ChallanCardItem(
+                    challan = sampleChallan,
+                    onOpen1Bill = {},
+                    onOpenCardPayment = {},
+                    onOpenPrintVoucher = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Pay via 1Bill").assertIsDisplayed()
+        composeRule.onNodeWithText("Print Challan").assertIsDisplayed()
+        composeRule.onNodeWithText("Pay with Card (Visa / MasterCard)").assertIsDisplayed()
+        composeRule.onNodeWithText("Status: Unpaid").assertIsDisplayed()
+        composeRule.onNodeWithText("Paid: Unpaid", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("IPG", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -431,5 +515,74 @@ class SettingsAndDashboardUiTest {
             "TopAppBar height ($topBarBottomPx px) should not double-apply status bar insets",
             topBarBottomPx <= singleBarExpectedMaxPx
         )
+    }
+
+    @Test
+    fun `dashboard search bar has full height for unclipped placeholder and urgent alarm centers dismiss button`() {
+        composeRule.setContent {
+            VuLmsTheme {
+                DashboardScreen(
+                    stats = DashboardStats(),
+                    activities = emptyList(),
+                    selectedStatus = "All",
+                    selectedActivityType = "All",
+                    showUpcomingOnly = false,
+                    searchQuery = "",
+                    studentId = "BC230401234",
+                    studentName = "MUHAMMAD HANZLA",
+                    lastSyncTime = 0L,
+                    isSyncing = false,
+                    syncMessage = null,
+                    onStatusSelected = {},
+                    onActivityTypeSelected = {},
+                    onToggleUpcomingOnly = {},
+                    onSearchQueryChanged = {},
+                    onSyncNow = {},
+                    onClearSyncMessage = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val searchNode = composeRule.onNodeWithTag("search_input").assertIsDisplayed()
+        val searchHeightPx = searchNode.fetchSemanticsNode().boundsInRoot.height
+        val minExpectedSearchPx = with(composeRule.density) { 52.dp.toPx() }
+        org.junit.Assert.assertTrue(
+            "Search bar height ($searchHeightPx px) must be >= $minExpectedSearchPx px to avoid clipping placeholder",
+            searchHeightPx >= minExpectedSearchPx
+        )
+        composeRule.onNodeWithText("Search by course or title...").assertIsDisplayed()
+    }
+
+    @Test
+    fun `urgent alarm screen renders centered visible dismiss button`() {
+        var dismissed = false
+        composeRule.setContent {
+            VuLmsTheme(darkTheme = true) {
+                UrgentAlarmScreen(
+                    title = "Assignment 1",
+                    courseCode = "CS301",
+                    endDate = System.currentTimeMillis() + 3_600_000L,
+                    onDismiss = { dismissed = true },
+                    onSnooze = {},
+                    onOkAndResync = {},
+                    onOpenLms = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val dismissButton = composeRule.onNodeWithTag("alarm_dismiss_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+        val buttonBounds = dismissButton.fetchSemanticsNode().boundsInRoot
+        val rootBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val buttonCenterX = (buttonBounds.left + buttonBounds.right) / 2f
+        val rootCenterX = (rootBounds.left + rootBounds.right) / 2f
+        assertEquals(rootCenterX, buttonCenterX, 4f)
+
+        dismissButton.performClick()
+        composeRule.waitForIdle()
+        org.junit.Assert.assertTrue(dismissed)
     }
 }

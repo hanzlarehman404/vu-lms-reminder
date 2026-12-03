@@ -47,6 +47,14 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication" />
 
+        <!-- Authenticated in-app VU LMS browser activity -->
+        <activity
+            android:name=".ui.screens.VuLmsWebViewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.MyApplication" />
+
         <!-- Receiver for scheduled alarms and urgent deadline alerts -->
         <receiver
             android:name=".receiver.AlarmBroadcastReceiver"

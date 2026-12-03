@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -72,6 +73,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.ChallanEntity
 import com.example.data.remote.VuLmsCookieJar
+import com.example.ui.theme.VuCardActionBlue
 import com.example.ui.theme.VuDangerRed
 import com.example.ui.theme.VuGreenPrimary
 import com.example.ui.theme.VuInfoCyan
@@ -336,7 +338,7 @@ fun AccountBookScreen(
                             Text(
                                 text = syncMessage ?: lastDisplayedMessage,
                                 fontSize = 12.sp,
-                                color = VuSuccessMint,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -372,6 +374,13 @@ fun AccountBookScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FeeStatPill(
+                        label = "All",
+                        count = challans.size,
+                        isSelected = selectedFilter == "All",
+                        color = MaterialTheme.colorScheme.primary,
+                        onClick = { selectedFilter = "All" }
+                    )
+                    FeeStatPill(
                         label = "Pending",
                         count = pendingCount,
                         isSelected = selectedFilter == "Pending",
@@ -393,13 +402,6 @@ fun AccountBookScreen(
                         onClick = { selectedFilter = "Overdue" }
                     )
                     FeeStatPill(
-                        label = "All",
-                        count = challans.size,
-                        isSelected = selectedFilter == "All",
-                        color = MaterialTheme.colorScheme.primary,
-                        onClick = { selectedFilter = "All" }
-                    )
-                    FeeStatPill(
                         label = "Paid",
                         count = paidCount,
                         isSelected = selectedFilter == "Paid",
@@ -414,7 +416,14 @@ fun AccountBookScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search by challan # or fee type...", fontSize = 13.sp) },
+                    placeholder = {
+                        Text(
+                            text = "Search by challan # or fee type...",
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -424,10 +433,10 @@ fun AccountBookScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .defaultMinSize(minHeight = 56.dp)
                         .testTag("challan_search_input")
                 )
             }
@@ -684,28 +693,28 @@ private fun ChallanCountdownTimerCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                FilledTonalButton(
+                Button(
                     onClick = { onPay1Bill(challan) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("fee_countdown_pay_button"),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = VuInfoCyan,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = VuGreenPrimary,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = CircleShape
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Payment,
+                        imageVector = Icons.Default.AccountBalance,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Pay via 1Bill Now",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 13.5.sp
                     )
                 }
             }
@@ -747,8 +756,8 @@ private fun FeeStatPill(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) color else color.copy(alpha = 0.1f),
+        shape = CircleShape,
+        color = if (isSelected) color else color.copy(alpha = 0.12f),
         border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.35f)),
         modifier = Modifier.clickable(onClick = onClick)
     ) {
@@ -842,7 +851,7 @@ fun ChallanCardItem(
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                     ) {
                         Text(
-                            text = "💳 #${challan.challanNo}",
+                            text = "🧾 #${challan.challanNo}",
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.primary,
@@ -906,11 +915,26 @@ fun ChallanCardItem(
                     color = if (challan.isPaid) MaterialTheme.colorScheme.onSurfaceVariant else badgeColor
                 )
 
-                if (challan.paidDate.isNotEmpty() && challan.paidDate != "-") {
+                val trimmedPaidDate = challan.paidDate.trim()
+                val isPlaceholderPaidDate = trimmedPaidDate.isEmpty() ||
+                    trimmedPaidDate == "-" ||
+                    trimmedPaidDate.equals("unpaid", ignoreCase = true) ||
+                    trimmedPaidDate.equals("not paid", ignoreCase = true) ||
+                    trimmedPaidDate.equals("n/a", ignoreCase = true) ||
+                    trimmedPaidDate.equals("pending", ignoreCase = true)
+
+                if (challan.isPaid) {
                     Text(
-                        text = "Paid: ${challan.paidDate}",
+                        text = if (!isPlaceholderPaidDate) "Paid: $trimmedPaidDate" else "Status: Paid",
                         fontSize = 11.sp,
                         color = VuGreenPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
+                } else {
+                    Text(
+                        text = "Status: Unpaid",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -928,54 +952,97 @@ fun ChallanCardItem(
                         onClick = onOpen1Bill,
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp)
+                            .heightIn(min = 44.dp)
                             .testTag("pay_1bill_button_${challan.challanNo}"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = VuGreenPrimary),
-                        contentPadding = PaddingValues(0.dp)
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VuGreenPrimary,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) {
-                        Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.AccountBalance, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Pay via 1Bill", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Pay via 1Bill",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     OutlinedButton(
                         onClick = onOpenPrintVoucher,
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp)
+                            .heightIn(min = 44.dp)
                             .testTag("print_challan_button_${challan.challanNo}"),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(0.dp)
+                        shape = CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Print Challan", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "Print Challan",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                FilledTonalButton(
+                Button(
                     onClick = onOpenCardPayment,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(38.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("pay_card_button_${challan.challanNo}"),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = VuCardActionBlue,
+                        contentColor = Color.White
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Default.CreditCard, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Pay with Card (Visa / MasterCard IPG)", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Icon(Icons.Default.CreditCard, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Pay with Card (Visa / MasterCard)",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             } else {
                 OutlinedButton(
                     onClick = onOpenPrintVoucher,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(38.dp)
+                        .heightIn(min = 44.dp)
                         .testTag("print_receipt_button_${challan.challanNo}"),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = CircleShape,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        VuGreenPrimary.copy(alpha = 0.45f)
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = VuGreenPrimary
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1039,7 +1106,7 @@ fun OneBillPaymentDialog(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Default.Payment,
+                                    Icons.Default.AccountBalance,
                                     contentDescription = null,
                                     tint = VuGreenPrimary,
                                     modifier = Modifier.size(20.dp)
@@ -1199,7 +1266,7 @@ fun OneBillPaymentDialog(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.AccountBalance, contentDescription = null, tint = VuNavy, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Payment Procedure",
@@ -1290,8 +1357,11 @@ fun OneBillPaymentDialog(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("one_bill_copy_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = VuGreenPrimary)
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = VuGreenPrimary,
+                                contentColor = Color.White
+                            )
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1303,7 +1373,7 @@ fun OneBillPaymentDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = CircleShape
                         ) {
                             Text("Done", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
@@ -1393,7 +1463,7 @@ fun CardPaymentDialog(
         <body onload="document.getElementById('payForm').submit();">
             <div class="spinner"></div>
             <h3>Connecting to VU Payment Gateway...</h3>
-            <p>Please wait, redirecting to Bank Alfalah / 1Link / Visa &amp; MasterCard IPG for Challan #${TextUtils.htmlEncode(challan.challanNo)}</p>
+            <p>Please wait, redirecting to Bank Alfalah / 1Link / Visa &amp; MasterCard for Challan #${TextUtils.htmlEncode(challan.challanNo)}</p>
             <form id="payForm" method="POST" action="$targetUrl">
                 <input type="hidden" name="__EVENTTARGET" value="" />
                 <input type="hidden" name="__EVENTARGUMENT" value="" />
@@ -1451,7 +1521,7 @@ fun CardPaymentDialog(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "VU Card Payment (IPG)",
+                                        text = "VU Card Payment",
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
@@ -1501,10 +1571,10 @@ fun CardPaymentDialog(
                                         disabledContainerColor = Color.White.copy(alpha = 0.12f),
                                         disabledContentColor = Color.White.copy(alpha = 0.55f)
                                     ),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 36.dp)
+                                        .heightIn(min = 38.dp)
                                         .testTag("card_payment_open_browser_button")
                                 ) {
                                     Icon(
@@ -1538,7 +1608,7 @@ fun CardPaymentDialog(
                                         webError != null -> "⚠️ Gateway error: $webError"
                                         isExternalGateway && isLoading -> "⏳ Loading payment gateway page..."
                                         isExternalGateway -> "🔒 Securing gateway URL... Open in Browser unlocks in ${settleSecondsLeft}s"
-                                        else -> "⏳ Negotiating VU LMS IPG redirect... Open in Browser stays locked until gateway loads"
+                                        else -> "⏳ Connecting to card payment gateway... Open in Browser stays locked until gateway loads"
                                     },
                                     color = Color.White,
                                     fontSize = 11.sp,
@@ -1606,6 +1676,16 @@ fun CardPaymentDialog(
                         factory = { ctx ->
                             WebView(ctx).apply {
                                 webViewRef = this
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+                                }
+                                if (VuLmsWebViewSecurity.isRunningOnAndroidEmulator()) {
+                                    setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                                }
                                 runCatching {
                                     val cm = CookieManager.getInstance()
                                     cm.setAcceptCookie(true)
@@ -1711,9 +1791,12 @@ fun CardPaymentDialog(
                                         runCatching {
                                             view?.stopLoading()
                                             view?.onPause()
+                                            view?.webChromeClient = null
                                             (view?.parent as? ViewGroup)?.removeView(view)
                                             view?.removeAllViews()
-                                            view?.destroy()
+                                        }
+                                        Handler(Looper.getMainLooper()).post {
+                                            runCatching { view?.destroy() }
                                         }
                                         if (isDialogActive) {
                                             isLoading = false
@@ -1845,7 +1928,7 @@ fun VoucherViewerDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFFE2E8F0)),
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     val scrollState = rememberScrollState()
@@ -1857,7 +1940,7 @@ fun VoucherViewerDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Card(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             modifier = Modifier.fillMaxWidth()
@@ -1891,9 +1974,14 @@ fun VoucherViewerDialog(
                                 onClick = {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(effectiveUrl)))
                                 },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = VuNavy)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 46.dp),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VuCardActionBlue,
+                                    contentColor = Color.White
+                                )
                             ) {
                                 Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -1902,8 +1990,10 @@ fun VoucherViewerDialog(
 
                             OutlinedButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 46.dp),
+                                shape = CircleShape
                             ) {
                                 Text("Close Preview", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }

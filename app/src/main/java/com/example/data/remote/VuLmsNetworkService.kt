@@ -14,6 +14,7 @@ import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -34,7 +35,9 @@ data class CalendarFetchResult(
     val viewStateGenerator: String
 )
 
-class VuLmsNetworkService(
+class VuInvalidCredentialsException(message: String) : IOException(message)
+
+open class VuLmsNetworkService(
     private val cookieJar: VuLmsCookieJar = VuLmsCookieJar.shared
 ) {
     private val client: OkHttpClient = OkHttpClient.Builder().apply {
@@ -67,7 +70,7 @@ class VuLmsNetworkService(
         cookieJar.syncToAndroidWebView()
     }
 
-    suspend fun fetchLoginPage(): Result<LoginPageTokens> = withContext(Dispatchers.IO) {
+    open suspend fun fetchLoginPage(): Result<LoginPageTokens> = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url(LOGIN_PAGE_URL)
@@ -102,7 +105,7 @@ class VuLmsNetworkService(
         }
     }
 
-    suspend fun submitLogin(
+    open suspend fun submitLogin(
         studentId: String,
         password: String,
         tokens: LoginPageTokens
@@ -131,6 +134,10 @@ class VuLmsNetworkService(
             client.newCall(request).execute().use { response ->
                 val html = response.body?.string().orEmpty()
 
+                if (!response.isSuccessful && response.code >= 500) {
+                    return@withContext Result.failure(IOException("VU LMS server unavailable (HTTP ${response.code})"))
+                }
+
                 val isSuccess = html.contains("window.top.location.href", ignoreCase = true) ||
                         html.contains("Home.aspx", ignoreCase = true) ||
                         html.contains("Default.aspx", ignoreCase = true) ||
@@ -140,7 +147,7 @@ class VuLmsNetworkService(
                     Result.success(true)
                 } else {
                     val errorMsg = extractErrorMessage(html) ?: "Invalid Student ID or Password"
-                    Result.failure(IOException(errorMsg))
+                    Result.failure(VuInvalidCredentialsException(errorMsg))
                 }
             }
         } catch (e: Exception) {
@@ -540,7 +547,7 @@ class VuLmsNetworkService(
     /**
      * Checks https://raw.githubusercontent.com/hanzlarehman404/vu-lms-reminder/default/update.json
      */
-    suspend fun checkAppUpdate(): Result<AppUpdateInfo> = withContext(Dispatchers.IO) {
+    open suspend fun checkAppUpdate(): Result<AppUpdateInfo> = withContext(Dispatchers.IO) {
         val urlsToTry = listOf(
             UPDATE_CHECK_URL,
             "https://raw.githubusercontent.com/hanzlarehman404/vu-lms-reminder/main/update.json",
@@ -579,11 +586,13 @@ class VuLmsNetworkService(
     /**
      * Fetches https://raw.githubusercontent.com/hanzlarehman404/vu-lms-reminder/notifications/notifications.json
      */
-    suspend fun fetchRemoteNotifications(): Result<List<RemoteNotificationItem>> = withContext(Dispatchers.IO) {
+    open suspend fun fetchRemoteNotifications(): Result<List<RemoteNotificationItem>> = withContext(Dispatchers.IO) {
         try {
+            val freshUrl = "$NOTIFICATIONS_FEED_URL?t=${System.currentTimeMillis()}"
             val request = Request.Builder()
-                .url(NOTIFICATIONS_FEED_URL)
-                .header("Cache-Control", "no-cache")
+                .url(freshUrl)
+                .cacheControl(CacheControl.FORCE_NETWORK)
+                .header("Cache-Control", "no-cache, no-store, must-revalidate")
                 .header("Pragma", "no-cache")
                 .get()
                 .build()

@@ -123,11 +123,7 @@ class VuLmsRepository(
             // An activity is completed if it's an assignment/quiz/gdb/practical, its start date has passed,
             // and it is NOT in the pending ToDo list!
             for (act in remoteActivities) {
-                if (act.activityType.equals("Assignment", ignoreCase = true) ||
-                    act.activityType.equals("Quiz", ignoreCase = true) ||
-                    act.activityType.equals("GDB", ignoreCase = true) ||
-                    act.activityType.equals("Practical", ignoreCase = true)
-                ) {
+                if (act.isCoreTrackedActivity()) {
                     if (act.startDate <= now) {
                         val key = act.getMatchingKey()
                         if (!pendingKeys.contains(key)) {
@@ -219,9 +215,8 @@ class VuLmsRepository(
             Log.w(TAG, "Could not cache profile avatar", e)
         }
 
-        // 7. Reschedule upcoming routine alarms
-        val pending = dao.getAvailablePendingActivitiesSync(now)
-        alarmScheduler.rescheduleAll(pending)
+        // 7. Reschedule upcoming routine alarms (actively cancels completed and non-4 activity alarms)
+        alarmScheduler.rescheduleAll(finalActivities)
 
         return remoteActivities.size
     }
@@ -409,7 +404,7 @@ class VuLmsRepository(
             alarmScheduler.cancelAlarmsForActivity(activityId)
         } else {
             val act = dao.getActivityById(activityId)
-            if (act != null && act.endDate > System.currentTimeMillis()) {
+            if (act != null && act.supportsReminders() && act.endDate > System.currentTimeMillis()) {
                 alarmScheduler.scheduleActivityReminders(act)
             }
         }
@@ -436,7 +431,15 @@ class VuLmsRepository(
     }
 
     suspend fun fetchRemoteNotifications(): Result<List<RemoteNotificationItem>> = withContext(Dispatchers.IO) {
-        networkService.fetchRemoteNotifications()
+        val result = networkService.fetchRemoteNotifications()
+        if (result.isSuccess) {
+            prefs.saveCachedRemoteNotifications(result.getOrNull().orEmpty())
+        }
+        result
+    }
+
+    fun getCachedRemoteNotifications(): List<RemoteNotificationItem> {
+        return prefs.getCachedRemoteNotifications()
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
