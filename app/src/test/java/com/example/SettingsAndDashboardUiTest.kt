@@ -18,7 +18,9 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +28,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -141,6 +145,8 @@ class SettingsAndDashboardUiTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag("activity_type_filter_row"))
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("activity_type_filter_row")
             .performScrollToNode(hasTestTag("type_filter_activity"))
         composeRule.waitForIdle()
@@ -177,24 +183,58 @@ class SettingsAndDashboardUiTest {
         composeRule.onNodeWithTag("auto_sync_launch_switch").assertIsDisplayed()
 
         // Alerts & Notifications revised controls
-        composeRule.onNode(androidx.compose.ui.test.hasScrollAction())
+        composeRule.onAllNodes(hasScrollAction())[0]
             .performScrollToNode(hasTestTag("mute_notifications_switch"))
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("enable_notifications_switch").assertIsDisplayed()
         composeRule.onNodeWithTag("mute_notifications_switch").assertIsDisplayed()
+
+        composeRule.onAllNodes(hasScrollAction())[0]
+            .performScrollToNode(hasTestTag("pick_notification_tone_button"))
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("pick_notification_tone_button").assertIsDisplayed()
         composeRule.onNodeWithTag("preview_notification_tone_button").assertIsDisplayed()
         composeRule.onNodeWithText("Browse List").assertDoesNotExist()
 
         // Muting notifications silences audio preference and hides ringtone selector
+        composeRule.onAllNodes(hasScrollAction())[0]
+            .performScrollToNode(hasTestTag("mute_notifications_switch"))
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("mute_notifications_switch").performClick()
         composeRule.waitForIdle()
         assertFalse(prefs.isAlarmSoundEnabled())
         composeRule.onNodeWithTag("pick_notification_tone_button").assertDoesNotExist()
 
+        // New alarm volume & timeout controls: default off / 2 min, toggleable and clearly distinguish app mute
+        composeRule.onNodeWithTag("force_max_alarm_volume_switch")
+            .performScrollTo()
+        composeRule.waitForIdle()
+        assertFalse(prefs.isForceMaxAlarmVolumeEnabled())
+        assertFalse(prefs.isOverrideMuteForUrgentAlarmEnabled())
+        assertEquals(120, prefs.getAlarmTimeoutSeconds())
+
+        composeRule.onNodeWithTag("force_max_alarm_volume_switch").performClick()
+        composeRule.waitForIdle()
+        org.junit.Assert.assertTrue(prefs.isForceMaxAlarmVolumeEnabled())
+
+        composeRule.onNodeWithTag("override_mute_urgent_alarm_switch")
+            .performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("override_mute_urgent_alarm_switch").performClick()
+        composeRule.waitForIdle()
+        org.junit.Assert.assertTrue(prefs.isOverrideMuteForUrgentAlarmEnabled())
+
+        composeRule.onNodeWithTag("alarm_timeout_chip_300")
+            .performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("alarm_timeout_chip_300").performClick()
+        composeRule.waitForIdle()
+        assertEquals(300, prefs.getAlarmTimeoutSeconds())
+        composeRule.onNodeWithText("Android Silent Mode and Do Not Disturb", substring = true).assertIsDisplayed()
+
         // Developer & Support card has explicit heading and Report an Issue button
-        composeRule.onNode(androidx.compose.ui.test.hasScrollAction())
+        composeRule.onAllNodes(hasScrollAction())[0]
             .performScrollToNode(hasTestTag("report_issue_button"))
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Developer & Support").assertIsDisplayed()
@@ -345,6 +385,57 @@ class SettingsAndDashboardUiTest {
         composeRule.onNodeWithText("Status: Unpaid").assertIsDisplayed()
         composeRule.onNodeWithText("Paid: Unpaid", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("IPG", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `account book places All pill first while selecting Pending by default`() {
+        val pendingChallan = ChallanEntity(
+            challanNo = "2026111603",
+            challanType = "Tuition Fee",
+            payableAmount = "12,000",
+            paidAmount = "0",
+            balance = "12,000",
+            dueDate = "2026-12-20",
+            paidDate = "Unpaid",
+            isPaid = false
+        )
+        val paidChallan = ChallanEntity(
+            challanNo = "2026111604",
+            challanType = "Admission Fee",
+            payableAmount = "5,000",
+            paidAmount = "5,000",
+            balance = "0",
+            dueDate = "2026-10-01",
+            paidDate = "2026-09-28",
+            isPaid = true
+        )
+
+        composeRule.setContent {
+            VuLmsTheme {
+                com.example.ui.screens.AccountBookScreen(
+                    challans = listOf(pendingChallan, paidChallan),
+                    isSyncing = false,
+                    onSyncNow = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val allBounds = composeRule.onNodeWithTag("fee_stat_pill_All").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val pendingBounds = composeRule.onNodeWithTag("fee_stat_pill_Pending").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(
+            "All pill should appear before Pending pill",
+            allBounds.left < pendingBounds.left
+        )
+        composeRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Pending Challans (1)"))
+        composeRule.onNodeWithText("Pending Challans (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Admission Fee").assertDoesNotExist()
+
+        composeRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag("fee_stat_pill_All"))
+        composeRule.onNodeWithTag("fee_stat_pill_All").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("All Challans (2)"))
+        composeRule.onNodeWithText("All Challans (2)").assertIsDisplayed()
     }
 
     @Test
@@ -542,6 +633,8 @@ class SettingsAndDashboardUiTest {
                 )
             }
         }
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasTestTag("search_input"))
         composeRule.waitForIdle()
 
         val searchNode = composeRule.onNodeWithTag("search_input").assertIsDisplayed()

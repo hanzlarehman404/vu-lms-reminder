@@ -143,7 +143,7 @@ private fun PermissionStatusRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     prefs: PreferencesManager,
@@ -168,6 +168,9 @@ fun SettingsScreen(
 
     var notificationsEnabled by remember { mutableStateOf(prefs.isNotificationsEnabled()) }
     var urgentAlarmEnabled by remember { mutableStateOf(prefs.isUrgentAlarmEnabled()) }
+    var forceMaxAlarmVolume by remember { mutableStateOf(prefs.isForceMaxAlarmVolumeEnabled()) }
+    var overrideMuteForUrgentAlarm by remember { mutableStateOf(prefs.isOverrideMuteForUrgentAlarmEnabled()) }
+    var alarmTimeoutSeconds by remember { mutableIntStateOf(prefs.getAlarmTimeoutSeconds()) }
     var alarmSoundEnabled by remember { mutableStateOf(prefs.isAlarmSoundEnabled()) }
     var vibrationEnabled by remember { mutableStateOf(prefs.isVibrationEnabled()) }
     var nextDayRoutineEnabled by remember { mutableStateOf(prefs.isNextDayRoutineEnabled()) }
@@ -732,7 +735,7 @@ fun SettingsScreen(
                                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                     Text("Mute Notifications & Alarms", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                     Text(
-                                        text = if (isMuted) "Muted: alerts deliver silently (vibration only if enabled)." else "Sound on: plays selected tone for notifications and alarm tone for urgent overlay.",
+                                        text = if (isMuted) "App alerts muted: notifications deliver silently (vibration only if enabled)." else "Sound on: plays selected tone for notifications and alarm tone for urgent overlay.",
                                         fontSize = 11.sp,
                                         color = if (isMuted) VuWarningAmber else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -845,6 +848,183 @@ fun SettingsScreen(
                                             modifier = Modifier
                                                 .padding(end = 6.dp)
                                                 .size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text("Force maximum alarm volume", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        text = if (forceMaxAlarmVolume) {
+                                            "Temporarily raises Android alarm stream (STREAM_ALARM) to maximum during urgent alarms and restores your previous level afterward."
+                                        } else {
+                                            "Uses your device's current alarm stream volume during urgent alarms."
+                                        },
+                                        fontSize = 11.sp,
+                                        color = if (forceMaxAlarmVolume) VuSuccessMint else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = forceMaxAlarmVolume,
+                                    onCheckedChange = { enabled ->
+                                        forceMaxAlarmVolume = enabled
+                                        prefs.setForceMaxAlarmVolumeEnabled(enabled)
+                                    },
+                                    modifier = Modifier.testTag("force_max_alarm_volume_switch")
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text("Override Mute for Urgent Alarms", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        text = if (overrideMuteForUrgentAlarm) {
+                                            "Bypasses this app's internal Mute toggle for urgent alarms. Android Silent Mode and Do Not Disturb remain controlled by your device."
+                                        } else {
+                                            "Applies to this app's internal Mute toggle only; Android Silent Mode and Do Not Disturb are always governed by your device."
+                                        },
+                                        fontSize = 11.sp,
+                                        color = if (overrideMuteForUrgentAlarm) VuWarningAmber else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = overrideMuteForUrgentAlarm,
+                                    onCheckedChange = { enabled ->
+                                        overrideMuteForUrgentAlarm = enabled
+                                        prefs.setOverrideMuteForUrgentAlarmEnabled(enabled)
+                                        NotificationHelper(context).syncNotificationChannels()
+                                    },
+                                    modifier = Modifier.testTag("override_mute_urgent_alarm_switch")
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("alarm_timeout_selector"),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("Alarm Playback Timeout", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = if (alarmTimeoutSeconds > 0) {
+                                        "Stops unanswered urgent alarm playback after ${alarmTimeoutSeconds / 60} min and restores alarm volume."
+                                    } else {
+                                        "Loops urgent alarm playback until you dismiss, snooze, or open LMS."
+                                    },
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val timedOptions = listOf(
+                                        60 to "1 min",
+                                        120 to "2 min",
+                                        300 to "5 min",
+                                        600 to "10 min"
+                                    )
+                                    timedOptions.forEach { (seconds, label) ->
+                                        val isSelected = alarmTimeoutSeconds == seconds
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = {
+                                                alarmTimeoutSeconds = seconds
+                                                prefs.setAlarmTimeoutSeconds(seconds)
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            shape = CircleShape,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("alarm_timeout_chip_$seconds")
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                val isUntilDismissedSelected = alarmTimeoutSeconds == 0
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isUntilDismissedSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        if (isUntilDismissedSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            alarmTimeoutSeconds = 0
+                                            prefs.setAlarmTimeoutSeconds(0)
+                                        }
+                                        .testTag("alarm_timeout_chip_0")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .background(
+                                                        if (isUntilDismissedSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f),
+                                                        RoundedCornerShape(8.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Loop,
+                                                    contentDescription = null,
+                                                    tint = if (isUntilDismissedSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Column {
+                                                Text(
+                                                    text = "Until Dismissed (Loop Continuously)",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Never auto-stops; rings until you manually dismiss, snooze, or open LMS.",
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        RadioButton(
+                                            selected = isUntilDismissedSelected,
+                                            onClick = {
+                                                alarmTimeoutSeconds = 0
+                                                prefs.setAlarmTimeoutSeconds(0)
+                                            }
                                         )
                                     }
                                 }

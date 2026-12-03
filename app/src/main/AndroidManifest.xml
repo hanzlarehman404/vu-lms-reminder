@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
         android:name=".VuLmsApp"
@@ -46,6 +48,12 @@
             android:turnScreenOn="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication" />
+
+        <!-- Foreground playback service for urgent deadline alarms on STREAM_ALARM -->
+        <service
+            android:name=".receiver.AlarmPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Authenticated in-app VU LMS browser activity -->
         <activity

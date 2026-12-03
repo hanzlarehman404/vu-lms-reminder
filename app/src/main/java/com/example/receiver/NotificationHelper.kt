@@ -123,8 +123,20 @@ class NotificationHelper(private val context: Context) {
                 }
             }
 
+            val urgentPlaybackChannel = NotificationChannel(
+                CHANNEL_URGENT_PLAYBACK_ID,
+                "Active Urgent Alarm Playback",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Ongoing control notification while an urgent deadline alarm is ringing"
+                enableLights(true)
+                enableVibration(false)
+                setSound(null, null)
+            }
+
             notificationManager.createNotificationChannel(deadlineChannel)
             notificationManager.createNotificationChannel(urgentChannel)
+            notificationManager.createNotificationChannel(urgentPlaybackChannel)
             notificationManager.createNotificationChannel(announcementsChannel)
         }
     }
@@ -213,7 +225,8 @@ class NotificationHelper(private val context: Context) {
             .addAction(android.R.drawable.ic_menu_view, "Open LMS", lmsPendingIntent)
             .addAction(android.R.drawable.ic_popup_sync, "Resync LMS", resyncPendingIntent)
 
-        if (!prefs.isAlarmSoundEnabled()) {
+        val allowUrgentSoundOverAppMute = isUrgent && prefs.isOverrideMuteForUrgentAlarmEnabled()
+        if (!prefs.isAlarmSoundEnabled() && !allowUrgentSoundOverAppMute) {
             builder.setSilent(true)
         } else if (!isUrgent) {
             builder.setSound(resolveNotificationToneUri(prefs))
@@ -495,6 +508,7 @@ class NotificationHelper(private val context: Context) {
     companion object {
         const val CHANNEL_DEADLINE_ID = "channel_vu_deadlines"
         const val CHANNEL_URGENT_ID = "channel_vu_urgent_alarms"
+        const val CHANNEL_URGENT_PLAYBACK_ID = "channel_vu_urgent_alarm_playback"
         const val CHANNEL_REMOTE_ANNOUNCEMENTS_ID = "channel_vu_remote_announcements"
         const val COLOR_INFO_CYAN = 0xFF36A3F7.toInt()
         const val COLOR_URGENT_RED = 0xFFF4516C.toInt()

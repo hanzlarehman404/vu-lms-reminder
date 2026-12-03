@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesManager
@@ -18,7 +19,8 @@ import com.example.receiver.AlarmScheduler
 import com.example.receiver.NotificationHelper
 import com.example.ui.components.ManualNotificationsUiState
 import com.example.ui.viewmodel.MainViewModel
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,13 +111,25 @@ class ActivityCategoryAndNotificationTest {
         val fakeNetwork = FakeNetworkService { Result.success(emptyList()) }
         val repo = VuLmsRepository(app, db.activityDao(), prefs, fakeNetwork, AlarmScheduler(app))
         val viewModel = MainViewModel(app, repo)
+        val shadowLooper = Shadows.shadowOf(Looper.getMainLooper())
+
+        val statsJob = launch { viewModel.stats.collect() }
+        val countsJob = launch { viewModel.activityTypeCounts.collect() }
+        val filteredJob = launch { viewModel.filteredActivities.collect() }
+
+        kotlinx.coroutines.withTimeout(5000) {
+            while (viewModel.stats.value.allCount != 6) {
+                shadowLooper.idle()
+                kotlinx.coroutines.delay(50)
+            }
+        }
 
         // All Dashboard stats keep ALL 6 items (non-4 items are NOT excluded from counts)
-        val stats = viewModel.stats.first { it.allCount == 6 }
+        val stats = viewModel.stats.value
         assertEquals(6, stats.allCount)
         assertEquals(6, stats.totalPending)
 
-        val counts = viewModel.activityTypeCounts.first { it["All"] == 6 }
+        val counts = viewModel.activityTypeCounts.value
         assertEquals(6, counts["All"])
         assertEquals(1, counts["Assignment"])
         assertEquals(1, counts["Quiz"])
@@ -124,8 +138,18 @@ class ActivityCategoryAndNotificationTest {
         assertEquals(2, counts["Activity"])
 
         viewModel.setActivityType("Activity")
-        val filtered = viewModel.filteredActivities.first { it.size == 2 }
+        kotlinx.coroutines.withTimeout(5000) {
+            while (viewModel.filteredActivities.value.size != 2) {
+                shadowLooper.idle()
+                kotlinx.coroutines.delay(50)
+            }
+        }
+        val filtered = viewModel.filteredActivities.value
         assertEquals(setOf("o1", "c1"), filtered.map { it.id }.toSet())
+
+        statsJob.cancel()
+        countsJob.cancel()
+        filteredJob.cancel()
     }
 
     @Test
@@ -189,15 +213,23 @@ class ActivityCategoryAndNotificationTest {
             bannerText = "Important update cached offline"
         )
 
+        val shadowLooper = Shadows.shadowOf(Looper.getMainLooper())
+
         // Launch 1: fetch succeeds and saves notifications locally
         val onlineNetwork = FakeNetworkService { Result.success(listOf(activeNotice)) }
         val onlineRepo = VuLmsRepository(app, db.activityDao(), prefs, onlineNetwork, AlarmScheduler(app))
         val firstViewModel = MainViewModel(app, onlineRepo)
+        kotlinx.coroutines.withTimeout(5000) {
+            while (firstViewModel.allUpcomingNotifications.value.isEmpty()) {
+                shadowLooper.idle()
+                kotlinx.coroutines.delay(50)
+            }
+        }
 
-        val loadedNotices = firstViewModel.allUpcomingNotifications.first { it.isNotEmpty() }
+        val loadedNotices = firstViewModel.allUpcomingNotifications.value
         assertEquals(1, loadedNotices.size)
         assertEquals("notice-cached-1", loadedNotices.first().id)
-        assertEquals(1, firstViewModel.activeBannerNotifications.first { it.isNotEmpty() }.size)
+        assertEquals(1, firstViewModel.activeBannerNotifications.value.size)
         assertTrue(onlineNetwork.fetchCalls >= 1)
         assertEquals(1, prefs.getCachedRemoteNotifications().size)
 
@@ -205,15 +237,22 @@ class ActivityCategoryAndNotificationTest {
         val offlineNetwork = FakeNetworkService { Result.failure(IOException("Offline")) }
         val offlineRepo = VuLmsRepository(app, db.activityDao(), prefs, offlineNetwork, AlarmScheduler(app))
         val secondViewModel = MainViewModel(app, offlineRepo)
+        shadowLooper.idle()
 
-        val fallbackUpcoming = secondViewModel.allUpcomingNotifications.first { it.isNotEmpty() }
-        val fallbackBanners = secondViewModel.activeBannerNotifications.first { it.isNotEmpty() }
+        val fallbackUpcoming = secondViewModel.allUpcomingNotifications.value
+        val fallbackBanners = secondViewModel.activeBannerNotifications.value
         assertEquals("notice-cached-1", fallbackUpcoming.first().id)
         assertEquals("notice-cached-1", fallbackBanners.first().id)
 
         // Manual check while offline still exposes cached notices cleanly
         secondViewModel.fetchRemoteNotifications(isManual = true)
-        val manualState = secondViewModel.manualNotificationsState.first { it != null }
+        kotlinx.coroutines.withTimeout(5000) {
+            while (secondViewModel.manualNotificationsState.value == null) {
+                shadowLooper.idle()
+                kotlinx.coroutines.delay(50)
+            }
+        }
+        val manualState = secondViewModel.manualNotificationsState.value
         assertTrue(manualState is ManualNotificationsUiState.Loaded)
         val loadedState = manualState as ManualNotificationsUiState.Loaded
         assertTrue(loadedState.isCachedFallback)

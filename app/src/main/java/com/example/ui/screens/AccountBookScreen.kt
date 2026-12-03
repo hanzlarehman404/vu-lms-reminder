@@ -759,7 +759,9 @@ private fun FeeStatPill(
         shape = CircleShape,
         color = if (isSelected) color else color.copy(alpha = 0.12f),
         border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.35f)),
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .testTag("fee_stat_pill_$label")
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

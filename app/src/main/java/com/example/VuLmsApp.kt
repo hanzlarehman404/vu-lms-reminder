@@ -6,12 +6,15 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.example.data.remote.VuLmsNetworkService
+import com.example.receiver.AlarmVolumeController
 import com.example.receiver.RemoteNotificationScheduler
 import com.example.telemetry.TelemetryManager
 
 class VuLmsApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        // Restore any STREAM_ALARM volume boost orphaned if a prior OS process crashed.
+        AlarmVolumeController.getInstance(this).recoverOrphanedSession()
         TelemetryManager.scheduleCheckIn(this)
         RemoteNotificationScheduler.scheduleNextBackgroundSync(
             context = this,

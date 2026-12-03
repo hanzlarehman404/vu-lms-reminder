@@ -1,53 +1,75 @@
-# 🎓 VU LMS Activity Reminder & Deadline Tracker
+# 🎓 VU LMS Reminder & Academic Companion
 
 [![Android Build APK](https://github.com/hanzlarehman404/vu-lms-reminder/actions/workflows/build_apk.yaml/badge.svg)](https://github.com/hanzlarehman404/vu-lms-reminder/actions/workflows/build_apk.yaml)
 [![Release](https://img.shields.io/badge/Release-v2.0.0-0D2F62.svg)](https://github.com/hanzlarehman404/vu-lms-reminder/releases)
-[![Target Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-00A65A.svg)](https://android.com)
+[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-00A65A.svg)](https://android.com)
+[![Stack](https://img.shields.io/badge/Kotlin-Jetpack%20Compose%20M3-36A3F7.svg)](https://developer.android.com/compose)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-An open-source, privacy-first Android client and academic deadline companion built exclusively for students of the **Virtual University of Pakistan (VU)** (currently **v2.0.0**).
+**VU LMS Reminder** is an open-source, privacy-first Android app built for students of the **Virtual University of Pakistan (VU)** (**v2.0.0**).
 
-VU LMS Reminder connects directly to `vulms.vu.edu.pk` without any middleman servers—synchronizing assignments, quizzes, GDBs, and fee challans, calculating true submission cutoffs, caching your official Student E-Card PDF offline, and delivering reliable local alarms alongside live GitHub announcement notices.
+Instead of relying on manual browser checks or risking missed submissions, the app connects **directly from your phone to `vulms.vu.edu.pk`**—with zero middleman servers—to track true deadlines, verify completed work automatically, wake you before submissions close, manage fee challans, store your official Student E-Card offline, and open any LMS page **already signed in**.
+
+---
+
+## 🎯 Why This App Exists (The Core Idea)
+
+Virtual University coursework moves fast across multiple courses—Assignments, Quizzes, GDBs, Practicals, and semester Fee Challans—each with strict closing times:
+
+- **No Middleman Servers**: Your Student ID and password stay strictly on your device (excluded from cloud backups) and talk directly to `vulms.vu.edu.pk` over HTTPS.
+- **Zero False Deadlines**: VU's calendar API marks end dates exclusively (an assignment ending `"2026,11,06"` closes at midnight entering Nov 6, meaning the real deadline is **Nov 5 at 11:59 PM**). The app corrects this automatically.
+- **Auto-Verified Completion**: Every sync checks your live VU ToDo list and paid challans so finished coursework disappears from pending alarms without manual busywork.
+- **One-Tap Authenticated LMS Browser**: Clicking **Open LMS** anywhere—on a task card, countdown banner, urgent alarm, or status-bar notification—launches an in-app browser with a fresh authenticated VU LMS session ready to submit.
 
 ---
 
 ## 📌 Table of Contents
-1. [Key Features](#-key-features)
-2. [Smart Due Date Calculation & Pending Count](#-smart-due-date-calculation--pending-count)
-3. [Daily Routine Alarms & Notification Ringtones](#-daily-routine-alarms--notification-ringtones)
-4. [Live Announcements & Upcoming Notices](#-live-announcements--upcoming-notices)
-5. [Continuous Full-Screen Alarm & System Permissions](#-continuous-full-screen-alarm--system-permissions)
-6. [Fee Challans & Account Book](#-fee-challans--account-book)
-7. [Student Portal & Offline E-Card](#-student-portal--offline-e-card)
-8. [Developer Authenticity Verification](#-cryptographic-developer-verification)
-9. [Architecture & Network Security](#-architecture--network-security)
-10. [GitHub Actions CI Build Workflow](#-github-actions-ci-build-workflow)
-11. [Building from Source](#-building-from-source)
-12. [Developer, Issues & Contributions](#-developer-issues--contributions)
+1. [Core Capabilities](#-core-capabilities)
+2. [Authenticated In-App VU LMS Browser](#-authenticated-in-app-vu-lms-browser)
+3. [Smart Categories, Cutoffs & Pending Counts](#-smart-categories-cutoffs--pending-counts)
+4. [Daily Routine Alarms & Custom Notifications](#-daily-routine-alarms--custom-notifications)
+5. [Fee Challans & Account Book](#-fee-challans--account-book)
+6. [Student Portal & Offline E-Card](#-student-portal--offline-e-card)
+7. [Live Announcements & In-App Documentation](#-live-announcements--in-app-documentation)
+8. [Security, Privacy & Developer Verification](#-security-privacy--developer-verification)
+9. [Architecture Overview](#-architecture-overview)
+10. [Building & Testing from Source](#-building--testing-from-source)
+11. [Developer, Issues & Contributions](#-developer-issues--contributions)
 
 ---
 
-## 🌟 Key Features
+## 🌟 Core Capabilities
 
-- **Direct VU LMS Integration**: Authenticates directly with the official VU ASP.NET WebForms portal (`https://vulms.vu.edu.pk/LMS_LP.aspx`) via a privacy-first login experience (**Encrypted**, **Auto Sync**, **Privacy First**) with **Auto-Sync on App Launch** and manual dashboard refresh.
-- **Personalized Dashboard & Live Countdown**: Greets the student by name (`Hi <Student Name>,`) directly above the **Nearest Deadline** countdown card.
-- **Atomic Fresh Sync & Pending Badge**: Every sync cleanly updates local Room storage with no duplicate records; the **Available Now** tab badge displays only currently pending tasks.
-- **Automatic LMS Completion Verification**: Scrapes your live ToDo list and paid challans so completed assignments, quizzes, and fees are marked automatically.
-- **Activity Category Filters & Timeline**: Filter tasks by type (`All`, `Assignment`, `Quiz`, `GDB`, `Exam`) with live counts and direct **Open on LMS** launch links.
-- **Custom VU + Bell Notification Icon & Audio Picker**: Displays a crisp monochrome **VU + Bell** status-bar icon across all notifications—tinted **App Info Cyan (`#36A3F7`)** for routine alerts and **VU Danger Red (`#F4516C`)** whenever deadlines are due today—alongside a system **Notification Ringtone** picker with inline **Preview / Stop**, **Reset to Default**, and silent vibration mode.
-- **Live Announcements & Moving Dashboard Banner**: Fetches updates from the dedicated `notifications` branch (`notifications.json`) for a persistent moving Dashboard banner, configurable daily popups, **What's Upcoming & Announcements**, and status-bar tray notifications via a 5-minute background `WorkManager` refresh.
-- **Live In-App GitHub Documentation**: Tapping **View Documentation & Details** in Settings fetches and renders the latest `README.md` straight from GitHub (with offline guide fallback).
-- **Fee Challans & IPG Card Payment Support**: Dedicated **Fees** tab tracking Paid and Unpaid challans, printable vouchers, 1Bill instructions, and an in-app **VU Card Payment (IPG)** checkout dialog with **Open in Browser** handoff.
-- **Student Profile & Offline Roll-Number E-Card**: Displays CGPA, Credits Earned, Enrolled Courses, and downloads a validated `%PDF-` E-Card saved permanently offline by roll number (`<ROLL_NO>.pdf`).
-- **Developer Security & Network Hardening**: Verifies APK signing certificate SHA-256 against `update.json` using dynamic app version metadata, enforces HTTPS-only TLS verification (`usesCleartextTraffic="false"`), and excludes stored credentials from Android cloud backup and device transfer.
-- **Customizable Themes**: Seamless **System**, **VU Light**, and **VU Dark** Material 3 themes.
+| Area | What It Does for You |
+| :--- | :--- |
+| **📋 Activity Dashboard** | Personalized greeting (`Hi <Student Name>,`), live **Nearest Deadline** countdown card, segmented **Available Now** vs **Upcoming** tabs, full-width course/title search, and smart category chips. |
+| **🌐 Built-In Logged-In LMS** | Opens VU LMS pages directly inside an authenticated, full-viewport in-app browser from any **Open LMS** / **Open VU LMS** button or notification action. |
+| **⏰ Reliable Daily Routines** | Scheduled **Morning Briefing (`09:00 AM`)**, **Mid-Day Check (`02:00 PM`)**, and **Evening Last Reminder (`09:00 PM`)** plus full-screen wake-up alarms for urgent same-day deadlines. |
+| **💳 Fee & Account Book** | Tracks all semester challans (**All**, **Pending**, **Due Soon**, **Overdue**, **Paid**) with **1Bill** voucher copy & instructions, **Print Challan** preview, and in-app **Visa / MasterCard** checkout. |
+| **🆔 Student Portal & E-Card** | Displays CGPA, Effective CGPA, Credits Earned, Enrolled Subjects, and saves your official **Student E-Card PDF** permanently offline by roll number (`<ROLL_NO>.pdf`). |
+| **📣 Live Notices & Docs** | Refreshes announcements from GitHub on every app launch (with offline cache fallback) and renders live project documentation directly inside Settings. |
+| **🎨 Adaptive M3 Design** | Clean **Material Design 3** interface with **System**, **VU Light**, and **VU Dark** theme support and edge-to-edge layout handling. |
 
 ---
 
-## ⏳ Smart Due Date Calculation & Pending Count
+## 🌐 Authenticated In-App VU LMS Browser
 
-In the raw VU LMS calendar feed (FullCalendar JSON), activity end dates use **exclusive** boundaries:
+Every **Open LMS** and **Open VU LMS** entry point across the Dashboard, Urgent Alarm screen, and deadline notifications launches **`VuLmsWebViewActivity`**:
 
+- **Fresh Session Every Open**: Runs a clean `fetchLoginPage()` → `submitLogin()` handshake before opening your target VU URL so you land directly inside your course or activity without retyping credentials.
+- **Attribute-Safe Cookie Sync**: Shares session tokens cleanly between OkHttp (`VuLmsCookieJar`) and Android `CookieManager` across page loads and lifecycle transitions while preserving `HttpOnly`, `Secure`, domain, path, and expiry metadata.
+- **Maximum Screen Viewport**: Compact icon-only top bar (`Close`, `Back`, `Forward`, `Refresh`, `Home`, `Open in External Browser`) plus a thin `2dp` loading bar gives full room to VU LMS pages.
+- **Loop & Error Protection**:
+  - Caps automatic `LMS_LP.aspx` re-authentication at **1 attempt per launch** to prevent redirect loops, offering manual sign-in fallback if needed.
+  - Clearly distinguishes offline/network errors from invalid credentials and TLS failures so connectivity drops are never misreported as bad passwords.
+  - Strictly allows only trusted HTTPS `*.vu.edu.pk` destinations inside the authenticated WebView (external links open safely in your device browser; `file://`, `content://`, and `javascript:` schemes are blocked), with graceful Chromium renderer crash recovery.
+
+---
+
+## ⏳ Smart Categories, Cutoffs & Pending Counts
+
+### 1. Exclusive Cutoff Adjustment
+In VU's raw FullCalendar JSON feed:
 ```json
 {
   "title": "CS301: Assignment# 1",
@@ -55,150 +77,115 @@ In the raw VU LMS calendar feed (FullCalendar JSON), activity end dates use **ex
   "end": "2026,11,06"
 }
 ```
+`"end": "2026,11,06"` indicates midnight at the start of November 6—so actual submission closes on **November 5 at 11:59:59 PM**. VU LMS Reminder automatically adjusts exclusive cutoffs back by 1 day so countdown timers and urgent alarms match reality.
 
-- `"end": "2026,11,06"` means submission closes at `2026-11-06 00:00:00`—the actual student deadline is **2026-11-05 at 23:59:59**.
-- VU LMS Reminder shifts exclusive cutoffs back by 1 day so deadlines and evening alarms fire accurately before the portal closes.
-- The **Available Now** segmented pill badge counts only active **pending** items so completed history never inflates your remaining workload.
+### 2. Category Filtering & Noise-Free Reminders
+The Dashboard filter row organizes items into:
+- **`All`** · **`Assignments`** · **`Quizzes`** · **`GDBs`** · **`Practicals`** · **`Activity`**
 
-> ⚠️ **Browser Session Notice**: VU LMS permits only one active login session per student at a time. Whenever the app runs an automatic or manual LMS sync (including opening the app with **Auto-Sync on App Launch** enabled), your active VU LMS web browser session will be logged out.
+Items in **`Activity`** (such as Date Sheet notices or other calendar entries outside the 4 trackable coursework types) remain visible in Dashboard lists and counts, while **all automatic notifications, briefings, and deadline alarms are disabled for them** so you never receive false reminders for informational items whose completion status cannot be auto-detected.
+
+> ⚠️ **Single-Session Note**: VU LMS allows only one active login session per student at a time. Running a background or manual sync (including **Auto-Sync on App Launch**) may sign out an older desktop browser tab.
 
 ---
 
-## 🔔 Daily Routine Alarms & Notification Ringtones
+## 🔔 Daily Routine Alarms & Custom Notifications
 
-The app coordinates three configurable daily routines via `AlarmManager`:
+Coordinated via `AlarmManager` with automatic restoration on device reboot (`BootReceiver`):
 
-| Routine | Default Time | Purpose | Action Buttons |
+| Routine | Default Time | Purpose | Quick Actions |
 | :--- | :--- | :--- | :--- |
-| **☀️ Morning Briefing** | `09:00 AM` | Auto-syncs LMS, verifies completed tasks, and summarizes activities due today and tomorrow. | `Open LMS`, `Resync` |
-| **🌤️ Mid-Day Activity Check** | `02:00 PM` | Reminds halfway through the day to finish available tasks. | `Open App`, `Resync` |
-| **🌙 Evening Last Reminder** | `09:00 PM` | Resyncs LMS and triggers urgent alerts for pending tasks due before midnight. | `Open Activity`, `Resync`, `Snooze` |
+| **☀️ Morning Briefing** | `09:00 AM` | Auto-syncs LMS, verifies finished tasks, and summarizes today's & tomorrow's coursework. | `Open App`, `Resync LMS` |
+| **🌤️ Mid-Day Check** | `02:00 PM` | Mid-day check-in highlighting pending and due-today tasks. | `Open App`, `Resync LMS` |
+| **🌙 Evening Reminder** | `09:00 PM` | Syncs LMS and fires urgent deadline alerts/alarms for items due before midnight. | `Open LMS`, `Resync LMS` |
 
-### Custom VU + Bell Icon & Visual Tinting
-- **Monochrome Status Bar Icon**: All notifications (deadlines, urgent alarms, morning briefings, mid-day checks, sync confirmations, and remote announcements) use a dedicated `24dp` monochrome `#FFFFFF` **VU + Bell** vector icon (`ic_notification_vu_bell`).
-- **Dynamic Shade Tinting**:
-  - **App Info Cyan (`#36A3F7`)**: Default accent for upcoming multi-day reminders, routine briefings with nothing due today, sync confirmations, and announcements.
-  - **VU Danger Red (`#F4516C`)**: Automatically highlights any notification involving deadlines due today (`todayDueCount > 0`, `< 24h` remaining, due-today calendar date, or urgent alarms).
-
-### Notification Audio & Ringtone Control
-- **Enable Notifications**: Master switch for all scheduled briefings, reminders, and urgent alerts.
-- **Full-Screen Evening Alarm**: Toggle between the waking full-screen alarm overlay and a regular heads-up shade notification.
-- **Mute Notifications & Alarms**: Instantly silences notification channels and alarm audio while keeping vibration available.
-- **Notification Ringtone**: Tap directly to choose any Android sound via the system ringtone picker (`RingtoneManager`), with inline **Preview / Stop** and **Reset to Default** actions. Notification channels rotate cleanly on Android 8.0+ so sound changes take effect immediately.
-
----
-
-## 📣 Live Announcements & Upcoming Notices
-
-Announcements, upcoming feature previews, and urgent notices are driven remotely from [`notifications.json`](https://github.com/hanzlarehman404/vu-lms-reminder/blob/notifications/notifications.json) on the `notifications` branch (documented in `NOTIFICATIONS_GUIDE.md`):
-
-- **Foreground & 5-Minute Sync**: Refreshes whenever the app returns to the foreground, every 5 minutes while open, and via a 5-minute background `WorkManager` job when notification-bar alerts are configured.
-- **Moving Dashboard Banner**: Displays active persistent notices across the top of the Home screen; tapping opens full announcement details.
-- **Controlled Popups & Status Bar Alerts**: Supports `once_per_day`, `once_per_id`, `interval` (with configurable cooldown minutes), and `always` rules plus start/expiry dates and app version targeting.
-- **What's Upcoming & Announcements**: Available in Settings right above **Check for Updates** to inspect notices manually anytime.
-
----
-
-## 🚨 Continuous Full-Screen Alarm & System Permissions
-
-- **Looping Alarm Ringtone**: `UrgentAlarmActivity` plays the device's default **Alarm** ringtone (`AudioAttributes.USAGE_ALARM`) with repeating vibration until dismissed, snoozed, or resolved via **OK & Resync Now**.
-- **System Permissions & Reliability**: Settings provides scannable status rows (`Allowed` / `Allow`) with direct Android system shortcuts for:
-  - **Battery Optimization** (Unrestricted background run)
-  - **Auto-Run / Background Launch** (OEM startup managers)
-  - **Exact Alarm Scheduling** (`SCHEDULE_EXACT_ALARM` on Android 12+)
-  - **Full-Screen Lock-Screen Alarm** (`USE_FULL_SCREEN_INTENT` on Android 14+)
+### Visual Identity & Audio Controls
+- **Custom VU + Bell Status Icon**: Monochrome `#FFFFFF` vector icon (`ic_notification_vu_bell`) dynamically tinted **Info Cyan (`#36A3F7`)** for routine alerts and **Danger Red (`#F4516C`)** when deadlines are due today.
+- **Full-Screen Urgent Alarm (`UrgentAlarmActivity`)**: Wakes the lock screen with looping alarm audio and vibration, offering **OK & Resync Now**, **Open VU LMS** (opens the logged-in in-app browser), **Snooze 15m / 30m**, and a centered **Dismiss** button.
+- **Ringtone Picker & Channels**: Pick any Android notification sound with inline **Preview / Stop**, **Reset to Default**, and silent vibration mode—automatically rotating Android 8.0+ channels so changes take effect immediately.
+- **Reliability Diagnostics**: Settings displays live `Allowed` / `Allow` rows with shortcuts for **Battery Optimization**, **Auto-Run**, **Exact Alarms (`SCHEDULE_EXACT_ALARM`)**, and **Full-Screen Intents (`USE_FULL_SCREEN_INTENT`)**.
 
 ---
 
 ## 💳 Fee Challans & Account Book
 
-A dedicated **Fees** tab (`AccountBookScreen`) keeps financial items separate from academic coursework:
+The **Fees** tab (`AccountBookScreen`) keeps financial dues cleanly organized:
 
-- Parses all challans from `https://vulms.vu.edu.pk/AccountBook/AccountBook.aspx`.
-- Shows Challan ID, Challan Type, Payable/Paid Amount, Due Date, and Paid Date with **All / Unpaid / Paid** filters.
-- Supports Challan Print Preview, **1Bill** voucher checkout, and an in-app **VU Card Payment (IPG)** WebView dialog featuring:
-  - Compact two-row header displaying the **Challan #** and **PKR** amount cleanly without layout wrapping.
-  - Direct **Open in Browser** action to continue bank checkout in the device browser.
-  - Strict WebView SSL certificate validation (`handler.cancel()` on TLS errors) and graceful Chromium renderer crash/close lifecycle handling (`onRenderProcessGone` recovery & safe WebView disposal).
+- **Filter Pills**: **`All`** first, **`Pending`** selected by default, followed by **`Due Soon`**, **`Overdue`**, and **`Paid`**.
+- **Clear Status Badges**: Shows **`Status: Unpaid`** or **`Paid: <Date>`** alongside challan numbers (`🧾 #<ChallanNo>`), payable amounts (`PKR`), and countdown urgency.
+- **Three Action Paths** (pill buttons with distinct icons & calm, accessible contrast):
+  - **Pay via 1Bill**: Copies the `100225047 + ChallanNo` voucher number with step-by-step banking instructions for Easypaisa, JazzCash, SadaPay, NayaPay, HBL, Meezan, Bank Alfalah, and all 1BILL banks.
+  - **Print Challan**: Previews and shares or opens your printable VU challan voucher.
+  - **Pay with Card (Visa / MasterCard)**: Refreshes session tokens and opens the **VU Card Payment** checkout view with strict SSL checking and an **Open in Browser** handoff once the gateway settles.
 
 ---
 
 ## 🆔 Student Portal & Offline E-Card
 
-The **Student** tab (`StudentPortalScreen`) displays:
+The **Student** tab (`StudentPortalScreen`) gives an always-accessible academic snapshot:
 
-- **Student Academic Profile**: Student ID, Name, Study Program, CGPA, Effective CGPA, Credits Earned, and Current Semester (`CourseSelectionClosed.aspx`).
-- **Current Enrolled Subjects**: Active semester course cards (`ProgressTimeline.aspx`).
-- **Permanent Offline Student E-Card PDF**: Fetches from `PrintStudentECard.aspx`, verifies the `%PDF-` header to reject corrupted HTML login pages, automatically purges invalid caches, and saves permanently on-device by roll number (`<ROLL_NO>.pdf`) for instant offline viewing and sharing via `FileProvider`.
-- **Direct VU Quick Links**: One-tap links to **VU Support System** and **VU Webmail**.
-
----
-
-## 🛡️ Cryptographic Developer Verification
-
-To guard against tampered third-party builds:
-
-1. Tapping **"Verify & Sign In"** (or **Check for Updates**) fetches `https://raw.githubusercontent.com/hanzlarehman404/vu-lms-reminder/default/update.json`.
-2. Compares the installed APK's signing certificate SHA-256 fingerprint via `PackageManager` against the official key:
-   ```
-   27:AD:82:EF:6C:AA:E3:B7:0D:2C:A3:D9:F8:45:E2:9B:AA:04:C0:A4:5D:2A:EE:F7:AC:ED:64:24:6B:0F:99:74
-   ```
-3. Displays live verification status (`BuildConfig.VERSION_NAME`), changelog notes, and release metadata before allowing login or directing users to official GitHub releases if mismatched.
+- **Academic Profile**: Student ID, Full Name, Study Program, CGPA, Effective CGPA, Credits Earned, and Current Semester (`CourseSelectionClosed.aspx`).
+- **Enrolled Courses**: Active semester subject list (`ProgressTimeline.aspx`).
+- **Permanent Offline Student E-Card PDF**: Downloads from `PrintStudentECard.aspx`, validates the `%PDF-` signature (automatically rejecting expired HTML login responses), and stores `<ROLL_NO>.pdf` locally for offline viewing and sharing via `FileProvider`.
+- **Direct VU Quick Links**: One-tap access to **VU Support System** and **VU Webmail**.
 
 ---
 
-## 🏗️ Architecture & Network Security
+## 📣 Live Announcements & In-App Documentation
+
+- **Launch-Time GitHub Sync**: Fetches `notifications.json` from the `notifications` branch on **every app launch** (bypassing HTTP caches) plus foreground/5-minute `WorkManager` background checks (`RemoteNotificationSyncWorker`), falling back gracefully to cached notices when offline.
+- **Dashboard Notice Banner & Popups**: Persistent scrolling banner on Home, configurable announcement popups (`once_per_day`, `once_per_id`, `interval`, `always`), and **What's Upcoming & Announcements** in Settings.
+- **Live Docs in Settings**: **View Documentation & Details** fetches the latest `README.md` directly from GitHub with a built-in offline guide fallback.
+
+---
+
+## 🛡️ Security, Privacy & Developer Verification
+
+- **HTTPS-Only Network Policy**: `android:usesCleartextTraffic="false"` and `network_security_config.xml` block unencrypted HTTP traffic globally.
+- **Standard TLS & Scoped Root Compatibility**: Uses standard Android/OkHttp TLS chain and hostname verification while keeping `<certificates src="system" />` enabled across all domains and adding the **Sectigo Public Server Authentication Root R46** anchor strictly for `vu.edu.pk` on Android 12 devices.
+- **Backup & Transfer Exclusion**: Credential preferences (`vu_lms_app_prefs.xml`) are excluded from Android cloud backups (`backup_rules.xml`) and device-to-device transfers (`data_extraction_rules.xml`).
+- **APK Signing Verification & Updates**: Compares the installed APK's signing certificate SHA-256 against `update.json` on sign-in and update checks:
+  ```
+  27:AD:82:EF:6C:AA:E3:B7:0D:2C:A3:D9:F8:45:E2:9B:AA:04:C0:A4:5D:2A:EE:F7:AC:ED:64:24:6B:0F:99:74
+  ```
+
+---
+
+## 🏗️ Architecture Overview
 
 ```
-Android App (Jetpack Compose Material 3)
+Android App (Kotlin • Jetpack Compose Material 3)
       │
-      ├── ViewModel (StateFlow / Lifecycle-aware)
-      │     └── VuLmsRepository
-      │           ├── Room SQLite DB + PreferencesManager (Backup-Excluded Credentials)
-      │           └── VuLmsNetworkService (OkHttp + Standard System TLS Verification)
-      │                     ├── [HTTPS] https://vulms.vu.edu.pk
-      │                     │     ├── ActivityCalendar / ToDo JSON
-      │                     │     ├── AccountBook.aspx & IPG Payment WebView (Strict SSL)
-      │                     │     ├── ProgressTimeline.aspx
-      │                     │     ├── CourseSelectionClosed.aspx
-      │                     │     └── PrintStudentECard.aspx (Validated PDF)
-      │                     └── [HTTPS] GitHub Raw Feeds
-      │                           ├── default/update.json & default/README.md
-      │                           └── notifications/notifications.json
+      ├── Presentation Layer (StateFlow • ViewModels)
+      │     ├── DashboardScreen (Activities, Countdown, Moving Notice Banner)
+      │     ├── AccountBookScreen (Challans, 1Bill Modal, Card Checkout WebView)
+      │     ├── StudentPortalScreen (Academic Profile, Courses, Offline E-Card PDF)
+      │     ├── SettingsScreen (Alarms, Ringtones, Permissions, Themes, Updates)
+      │     └── VuLmsWebViewActivity (Authenticated In-App VU LMS Browser)
       │
-      └── Background & Alert Layer
-            ├── AlarmManager (Morning, Mid-Day, Evening exact alarms)
-            ├── WorkManager (5-minute RemoteNotificationSyncWorker)
-            └── NotificationHelper (VU + Bell Icon, Dynamic Channels) + UrgentAlarmActivity
+      ├── Data & Sync Layer
+      │     ├── VuLmsRepository
+      │     ├── Room SQLite Database + PreferencesManager (Backup-Excluded)
+      │     └── VuLmsNetworkService + VuLmsCookieJar ↔ Android CookieManager
+      │           ├── [HTTPS] https://vulms.vu.edu.pk (Portal, ToDo, Fees, E-Card)
+      │           └── [HTTPS] GitHub Feeds (update.json, README.md, notifications.json)
+      │
+      └── Scheduling & Alert Layer
+            ├── AlarmManager (Morning, Mid-Day, Evening, Exact Deadline Alarms)
+            ├── WorkManager (RemoteNotificationSyncWorker)
+            └── NotificationHelper + UrgentAlarmActivity (Trackable Coursework Only)
 ```
 
-### Transport & Local Credential Hardening
-- **HTTPS-Only Network Policy**: `android:usesCleartextTraffic="false"` and `network_security_config.xml` (`cleartextTrafficPermitted="false"`) enforce HTTPS globally.
-- **Standard TLS & Hostname Verification**: `VuLmsNetworkService` relies exclusively on Android/OkHttp default certificate chain and hostname verification (no trust-all bypasses or leaf certificate pinning), and the in-app Card Payment WebView cancels invalid TLS handshakes via `handler.cancel()`.
-- **Scoped Android 12 Root Compatibility**: `network_security_config.xml` keeps Android's `<certificates src="system" />` store enabled across all domains (GitHub, payment gateways, and external services) while adding the SHA-256-verified **Sectigo Public Server Authentication Root R46** CA strictly as an additional trust anchor for `vu.edu.pk` so Android 12 devices validate VU LMS's certificate chain cleanly.
-- **Backup & Transfer Exclusion**: Credential-containing preferences (`vu_lms_app_prefs.xml`) are excluded from Android cloud backups (`backup_rules.xml`) and device-to-device transfers (`data_extraction_rules.xml`).
-
 ---
 
-## 🚀 GitHub Actions CI Build Workflow
-
-Automated builds are defined in `.github/workflows/build_apk.yaml`:
-
-- **Trigger**: Pushes and pull requests to `dev`, or manual `workflow_dispatch`.
-- **Environment**: Ubuntu Latest with **JDK 21 (Temurin)** & **Android SDK 36**.
-- **Output**: Builds, renames, uploads `vu-lms-reminder-app-v2.0.0.apk`, and updates the `v2.0.0` GitHub Release asset.
-- **Version Releases**: See [`update.md`](update.md) for the step-by-step release checklist across `app/build.gradle.kts` (`versionCode` / `versionName`), `.github/workflows/build_apk.yaml`, and `update.json`.
-
----
-
-## 💻 Building from Source
+## 💻 Building & Testing from Source
 
 ### Prerequisites
 - Android Studio Ladybug / Meerkat or newer
 - **JDK 21**
-- Android SDK Platform **36** (minSdk **24**)
+- Android SDK Platform **36** (`minSdk` **24**, `targetSdk` **36**)
 
-### Build & Test Commands
+### Commands
 ```bash
 # Clone the repository
 git clone https://github.com/hanzlarehman404/vu-lms-reminder.git
@@ -207,11 +194,10 @@ cd vu-lms-reminder
 # Build debug APK
 gradle assembleDebug
 
-# Run local unit & Robolectric Compose UI tests
+# Run JVM unit & Robolectric Compose UI tests
 gradle :app:testDebugUnitTest
 ```
-
-The debug APK outputs to `app/build/outputs/apk/debug/app-debug.apk`.
+- Automated CI builds run via `.github/workflows/build_apk.yaml` on `dev` pushes/PRs and manual triggers, publishing `vu-lms-reminder-app-v2.0.0.apk` to GitHub Releases.
 
 ---
 
@@ -219,9 +205,9 @@ The debug APK outputs to `app/build/outputs/apk/debug/app-debug.apk`.
 
 - **Lead Developer**: [Hanzla Rehman](https://github.com/hanzlarehman404)
 - **Repository**: [github.com/hanzlarehman404/vu-lms-reminder](https://github.com/hanzlarehman404/vu-lms-reminder)
-- **Report a Bug or Issue**: [GitHub Issues](https://github.com/hanzlarehman404/vu-lms-reminder/issues)
+- **Issues & Feature Requests**: [GitHub Issues](https://github.com/hanzlarehman404/vu-lms-reminder/issues) (also accessible in-app via **Settings → Developer & Support → Report an Issue**)
 
-Contributions, bug reports, and feature suggestions are warmly welcome! You can also report bugs directly from **Settings → Developer & Support → Report an Issue**.
+Contributions, bug reports, and pull requests are welcome!
 
 ---
 *Disclaimer: This is an independent, open-source student utility and is not officially affiliated with or endorsed by the Virtual University of Pakistan.*

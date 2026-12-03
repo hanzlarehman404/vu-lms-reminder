@@ -54,6 +54,12 @@ class PreferencesManager(context: Context) {
     fun isNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, true)
     fun isUrgentAlarmEnabled(): Boolean = prefs.getBoolean(KEY_URGENT_ALARM_ENABLED, true)
     fun isAlarmSoundEnabled(): Boolean = prefs.getBoolean(KEY_ALARM_SOUND, true)
+    fun isForceMaxAlarmVolumeEnabled(): Boolean = prefs.getBoolean(KEY_FORCE_MAX_ALARM_VOLUME, false)
+    fun isOverrideMuteForUrgentAlarmEnabled(): Boolean = prefs.getBoolean(KEY_OVERRIDE_MUTE_URGENT_ALARM, false)
+    fun getAlarmTimeoutSeconds(): Int {
+        val stored = prefs.getInt(KEY_ALARM_TIMEOUT_SECONDS, DEFAULT_ALARM_TIMEOUT_SECONDS)
+        return if (stored in ALLOWED_ALARM_TIMEOUT_SECONDS) stored else DEFAULT_ALARM_TIMEOUT_SECONDS
+    }
     fun isVibrationEnabled(): Boolean = prefs.getBoolean(KEY_VIBRATION, true)
     fun getNotificationRingtone(): String = prefs.getString(KEY_NOTIFICATION_RINGTONE, "alarm") ?: "alarm"
     fun getNotificationToneUri(): String = prefs.getString(KEY_NOTIFICATION_TONE_URI, "").orEmpty()
@@ -263,6 +269,53 @@ class PreferencesManager(context: Context) {
             .apply()
     }
 
+    fun setForceMaxAlarmVolumeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FORCE_MAX_ALARM_VOLUME, enabled).apply()
+    }
+
+    fun setOverrideMuteForUrgentAlarmEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_OVERRIDE_MUTE_URGENT_ALARM, enabled).apply()
+    }
+
+    fun setAlarmTimeoutSeconds(seconds: Int) {
+        val sanitized = if (seconds in ALLOWED_ALARM_TIMEOUT_SECONDS) seconds else DEFAULT_ALARM_TIMEOUT_SECONDS
+        prefs.edit().putInt(KEY_ALARM_TIMEOUT_SECONDS, sanitized).apply()
+    }
+
+    data class AlarmVolumeSessionState(
+        val activeSessionId: String = "",
+        val ownerProcessId: String = "",
+        val hasVolumeCheckpoint: Boolean = false,
+        val savedAlarmVolume: Int = -1
+    )
+
+    fun getAlarmVolumeSessionState(): AlarmVolumeSessionState {
+        return AlarmVolumeSessionState(
+            activeSessionId = prefs.getString(KEY_ALARM_SESSION_ID, "").orEmpty(),
+            ownerProcessId = prefs.getString(KEY_ALARM_SESSION_OWNER_PROCESS_ID, "").orEmpty(),
+            hasVolumeCheckpoint = prefs.getBoolean(KEY_ALARM_VOLUME_CHECKPOINT_ACTIVE, false),
+            savedAlarmVolume = prefs.getInt(KEY_SAVED_ALARM_VOLUME, -1)
+        )
+    }
+
+    fun saveAlarmVolumeSessionState(state: AlarmVolumeSessionState): Boolean {
+        return prefs.edit()
+            .putString(KEY_ALARM_SESSION_ID, state.activeSessionId)
+            .putString(KEY_ALARM_SESSION_OWNER_PROCESS_ID, state.ownerProcessId)
+            .putBoolean(KEY_ALARM_VOLUME_CHECKPOINT_ACTIVE, state.hasVolumeCheckpoint)
+            .putInt(KEY_SAVED_ALARM_VOLUME, state.savedAlarmVolume)
+            .commit()
+    }
+
+    fun clearAlarmVolumeSessionState(): Boolean {
+        return prefs.edit()
+            .remove(KEY_ALARM_SESSION_ID)
+            .remove(KEY_ALARM_SESSION_OWNER_PROCESS_ID)
+            .remove(KEY_ALARM_VOLUME_CHECKPOINT_ACTIVE)
+            .remove(KEY_SAVED_ALARM_VOLUME)
+            .commit()
+    }
+
     fun setAppTheme(theme: String) {
         prefs.edit().putString(KEY_APP_THEME, theme).apply()
         _appThemeFlow.value = theme
@@ -395,6 +448,15 @@ class PreferencesManager(context: Context) {
         private const val KEY_NOTIFICATIONS_ENABLED = "notif_enabled"
         private const val KEY_URGENT_ALARM_ENABLED = "urgent_alarm_enabled"
         private const val KEY_ALARM_SOUND = "alarm_sound_enabled"
+        private const val KEY_FORCE_MAX_ALARM_VOLUME = "force_max_alarm_volume"
+        private const val KEY_OVERRIDE_MUTE_URGENT_ALARM = "override_mute_urgent_alarm"
+        private const val KEY_ALARM_TIMEOUT_SECONDS = "alarm_timeout_seconds"
+        const val DEFAULT_ALARM_TIMEOUT_SECONDS = 120
+        val ALLOWED_ALARM_TIMEOUT_SECONDS = listOf(60, 120, 300, 600, 0)
+        private const val KEY_ALARM_SESSION_ID = "alarm_active_session_id"
+        private const val KEY_ALARM_SESSION_OWNER_PROCESS_ID = "alarm_session_owner_process_id"
+        private const val KEY_ALARM_VOLUME_CHECKPOINT_ACTIVE = "alarm_volume_checkpoint_active"
+        private const val KEY_SAVED_ALARM_VOLUME = "alarm_saved_stream_volume"
         private const val KEY_VIBRATION = "alarm_vibrate_enabled"
         private const val KEY_NOTIFICATION_RINGTONE = "notification_ringtone_type"
         private const val KEY_NOTIFICATION_TONE_URI = "notification_tone_uri"

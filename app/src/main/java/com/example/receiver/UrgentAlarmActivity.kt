@@ -1,18 +1,11 @@
 package com.example.receiver
 
-import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.Ringtone
-import android.media.RingtoneManager
-import android.net.Uri
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -43,9 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.PreferencesManager
+import androidx.core.content.ContextCompat
 import com.example.data.repository.VuLmsRepository
-import com.example.receiver.NotificationHelper
 import com.example.ui.screens.VuLmsWebViewActivity
 import com.example.ui.theme.VuLmsTheme
 import kotlinx.coroutines.CoroutineScope
@@ -57,9 +49,20 @@ import java.util.Locale
 
 class UrgentAlarmActivity : ComponentActivity() {
 
-    private var mediaPlayer: MediaPlayer? = null
-    private var ringtone: Ringtone? = null
-    private var vibrator: Vibrator? = null
+    private var activityIdState by mutableStateOf("")
+    private var titleState by mutableStateOf("Urgent Deadline Approaching!")
+    private var courseCodeState by mutableStateOf("VU COURSE")
+    private var endDateState by mutableLongStateOf(System.currentTimeMillis())
+    private var urlState by mutableStateOf("")
+
+    private val playbackStoppedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AlarmPlaybackService.ACTION_ALARM_PLAYBACK_STOPPED && !isFinishing) {
+                finish()
+            }
+        }
+    }
+    private var isStopReceiverRegistered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,31 +82,25 @@ class UrgentAlarmActivity : ComponentActivity() {
             )
         }
 
-        val activityId = intent.getStringExtra(EXTRA_ACTIVITY_ID).orEmpty()
-        val title = intent.getStringExtra(EXTRA_ACTIVITY_TITLE).orEmpty().ifEmpty { "Urgent Deadline Approaching!" }
-        val courseCode = intent.getStringExtra(EXTRA_COURSE_CODE).orEmpty().ifEmpty { "VU COURSE" }
-        val endDate = intent.getLongExtra(EXTRA_END_DATE, System.currentTimeMillis())
-        val url = intent.getStringExtra(EXTRA_URL).orEmpty()
-
-        startAlarmSoundAndVibration()
+        applyIntentMetadataAndStartPlayback(intent)
 
         setContent {
             VuLmsTheme(darkTheme = true) {
                 UrgentAlarmScreen(
-                    title = title,
-                    courseCode = courseCode,
-                    endDate = endDate,
+                    title = titleState,
+                    courseCode = courseCodeState,
+                    endDate = endDateState,
                     onDismiss = {
-                        stopAlarm()
+                        AlarmPlaybackCoordinator.stopAlarm(this, reason = "user_dismissed")
                         finish()
                     },
                     onSnooze = { minutes ->
-                        stopAlarm()
-                        AlarmScheduler(this).scheduleSnooze(activityId, minutes)
+                        AlarmPlaybackCoordinator.stopAlarm(this, reason = "snoozed")
+                        AlarmScheduler(this).scheduleSnooze(activityIdState, minutes)
                         finish()
                     },
                     onOkAndResync = {
-                        stopAlarm()
+                        AlarmPlaybackCoordinator.stopAlarm(this, reason = "ok_and_resync")
                         CoroutineScope(Dispatchers.IO).launch {
                             val repo = VuLmsRepository(this@UrgentAlarmActivity)
                             val syncRes = repo.syncActivities()
@@ -116,10 +113,11 @@ class UrgentAlarmActivity : ComponentActivity() {
                         finish()
                     },
                     onOpenLms = {
-                        stopAlarm()
+                        AlarmPlaybackCoordinator.stopAlarm(this, reason = "open_lms")
                         try {
-                            startActivity(VuLmsWebViewActivity.createIntent(this, url))
-                        } catch (ignored: Exception) {}
+                            startActivity(VuLmsWebViewActivity.createIntent(this, urlState))
+                        } catch (_: Exception) {
+                        }
                         finish()
                     }
                 )
@@ -127,91 +125,69 @@ class UrgentAlarmActivity : ComponentActivity() {
         }
     }
 
-    private fun startAlarmSoundAndVibration() {
-        val prefs = PreferencesManager(this)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // Overlapping trigger: join/update the single active playback session cleanly.
+        applyIntentMetadataAndStartPlayback(intent)
+    }
 
-        if (prefs.isAlarmSoundEnabled()) {
-            try {
-                val alarmUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-                mediaPlayer = MediaPlayer().apply {
-                    setDataSource(this@UrgentAlarmActivity, alarmUri)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build()
-                        )
-                    }
-                    isLooping = true
-                    prepare()
-                    start()
-                }
-            } catch (e: Exception) {
-                // Fallback to RingtoneManager
-                try {
-                    val alarmUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                    ringtone = RingtoneManager.getRingtone(this, alarmUri).apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            audioAttributes = AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build()
-                        }
-                        play()
-                    }
-                } catch (ignored: Exception) {}
-            }
-        }
-
-        if (prefs.isVibrationEnabled()) {
-            try {
-                vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-                    vm.defaultVibrator
-                } else {
-                    @Suppress("DEPRECATION")
-                    getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-                }
-
-                // Repeat indefinitely from index 0
-                val pattern = longArrayOf(0, 900, 400, 900, 400)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator?.vibrate(pattern, 0)
-                }
-            } catch (e: Exception) {
-                // Ignore vibration failure
-            }
+    override fun onStart() {
+        super.onStart()
+        if (!isStopReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                playbackStoppedReceiver,
+                IntentFilter(AlarmPlaybackService.ACTION_ALARM_PLAYBACK_STOPPED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            isStopReceiverRegistered = true
         }
     }
 
-    private fun stopAlarm() {
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = null
-        } catch (ignored: Exception) {}
-
-        try {
-            ringtone?.stop()
-            ringtone = null
-        } catch (ignored: Exception) {}
-
-        try {
-            vibrator?.cancel()
-            vibrator = null
-        } catch (ignored: Exception) {}
+    override fun onStop() {
+        if (isStopReceiverRegistered) {
+            try {
+                unregisterReceiver(playbackStoppedReceiver)
+            } catch (_: Exception) {
+            }
+            isStopReceiverRegistered = false
+        }
+        super.onStop()
     }
 
     override fun onDestroy() {
+        if (isFinishing) {
+            AlarmPlaybackCoordinator.stopAlarm(this, reason = "activity_finishing")
+        }
         super.onDestroy()
-        stopAlarm()
+    }
+
+    private fun applyIntentMetadataAndStartPlayback(targetIntent: Intent) {
+        val activityId = targetIntent.getStringExtra(EXTRA_ACTIVITY_ID).orEmpty()
+        val title = targetIntent.getStringExtra(EXTRA_ACTIVITY_TITLE).orEmpty()
+            .ifEmpty { "Urgent Deadline Approaching!" }
+        val courseCode = targetIntent.getStringExtra(EXTRA_COURSE_CODE).orEmpty()
+            .ifEmpty { "VU COURSE" }
+        val endDate = targetIntent.getLongExtra(EXTRA_END_DATE, System.currentTimeMillis())
+        val url = targetIntent.getStringExtra(EXTRA_URL).orEmpty()
+
+        activityIdState = activityId
+        titleState = title
+        courseCodeState = courseCode
+        endDateState = endDate
+        urlState = url
+
+        AlarmPlaybackCoordinator.startOrUpdateAlarm(
+            context = this,
+            metadata = AlarmPlaybackMetadata(
+                activityId = activityId,
+                title = title,
+                courseCode = courseCode,
+                endDate = endDate,
+                url = url
+            )
+        )
     }
 
     companion object {
