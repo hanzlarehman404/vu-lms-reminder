@@ -17,7 +17,7 @@
   "📱 Build: minSdk 24, targetSdk 36, compileSdk 36, JDK 21, Kotlin 1.9, Compose M3, Gradle Kotlin DSL"
   ],
   "downloadUrl": "https://github.com/hanzlarehman404/vu-lms-reminder/releases/download/v2.1.0/vu-lms-reminder-app-v2.1.0.apk",
-  "sha256": "5701ace9e9a4f75c1f0cc58055b6ae090f2cc35660eb58005d386ed5985ede2d",
+  "sha256": "3588903af606fa92721040ee1340230063a3f7706fab5e211e1a08b5af0d6074",
   "certificate_sha256":"27:AD:82:EF:6C:AA:E3:B7:0D:2C:A3:D9:F8:45:E2:9B:AA:04:C0:A4:5D:2A:EE:F7:AC:ED:64:24:6B:0F:99:74",
   "publishedAt": "2026-11-17T00:00:00Z"
 }
