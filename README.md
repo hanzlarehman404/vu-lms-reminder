@@ -9,6 +9,9 @@
 
 A privacy-first Android application for **Virtual University of Pakistan (VU)** students that connects directly to `vulms.vu.edu.pk` to track academic deadlines, verify submissions automatically, manage fee challans, and provide an authenticated in-app LMS browser—without any intermediary servers.
 
+[![Check latest release](https://img.shields.io/badge/Check%20Latest%20Release-View%20Releases-0D2F62?style=for-the-badge)](https://github.com/hanzlarehman404/vu-lms-reminder/releases)
+[![Download & install APK](https://img.shields.io/badge/Download%20%26%20Install-APK-00A65A?style=for-the-badge&logo=android)](https://github.com/hanzlarehman404/vu-lms-reminder/releases/download/v2.1.0/vu-lms-reminder-app-v2.1.0.apk)
+
 ---
 
 ## Overview
