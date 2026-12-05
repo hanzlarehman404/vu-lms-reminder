@@ -189,6 +189,7 @@ class PreferencesManager(context: Context) {
             .remove("prof_semester_name")
             .remove("cached_enrolled_subjects")
             .remove("cached_challans_json")
+            .remove(KEY_FEE_OVERDUE_NOTIF_SHOWN_MAP)
             .putBoolean(KEY_IS_LOGGED_IN, false)
             .commit()
         _studentIdFlow.value = ""
@@ -414,6 +415,41 @@ class PreferencesManager(context: Context) {
         }
     }
 
+    fun canShowOverdueFeeNotification(
+        challanNo: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        val cleanNo = challanNo.trim()
+        if (cleanNo.isEmpty() || !isNotificationsEnabled()) return false
+        val todayDay = RemoteNotificationSchedule.localCalendarDayKey(nowMillis)
+        val raw = prefs.getString(KEY_FEE_OVERDUE_NOTIF_SHOWN_MAP, "").orEmpty()
+        if (raw.isEmpty()) return true
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val lastDay = obj.optString(cleanNo, "")
+            lastDay != todayDay
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    fun markOverdueFeeNotificationShown(
+        challanNo: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val cleanNo = challanNo.trim()
+        if (cleanNo.isEmpty()) return
+        val todayDay = RemoteNotificationSchedule.localCalendarDayKey(nowMillis)
+        val raw = prefs.getString(KEY_FEE_OVERDUE_NOTIF_SHOWN_MAP, "").orEmpty()
+        val obj = try {
+            if (raw.isNotEmpty()) org.json.JSONObject(raw) else org.json.JSONObject()
+        } catch (_: Exception) {
+            org.json.JSONObject()
+        }
+        obj.put(cleanNo, todayDay)
+        prefs.edit().putString(KEY_FEE_OVERDUE_NOTIF_SHOWN_MAP, obj.toString()).commit()
+    }
+
     fun saveCachedRemoteNotifications(items: List<RemoteNotificationItem>) {
         try {
             val json = remoteNotificationsListAdapter.toJson(items)
@@ -467,6 +503,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_HAS_PROMPTED_AUTO_SYNC = "has_prompted_auto_sync"
         private const val KEY_NOTIFICATION_POPUP_SHOWN_MAP = "remote_notification_popup_shown_map"
         private const val KEY_NOTIFICATION_BAR_SHOWN_MAP = "remote_notification_bar_shown_map"
+        private const val KEY_FEE_OVERDUE_NOTIF_SHOWN_MAP = "fee_overdue_notif_shown_map"
         private const val KEY_CACHED_REMOTE_NOTIFICATIONS = "cached_remote_notifications_json"
     }
 }

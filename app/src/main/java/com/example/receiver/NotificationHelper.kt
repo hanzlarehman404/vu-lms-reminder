@@ -17,9 +17,17 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.model.ActivityEntity
 import com.example.data.model.ActivityType
+import com.example.data.model.ChallanEntity
 import com.example.data.model.RemoteNotificationItem
 import com.example.ui.screens.VuLmsWebViewActivity
+import com.example.ui.screens.VuLmsWebViewSecurity
 import java.util.Locale
+
+enum class FeeAlertKind {
+    DUE_TODAY,
+    DUE_TOMORROW,
+    OVERDUE
+}
 
 class NotificationHelper(private val context: Context) {
     private val notificationManager =
@@ -153,7 +161,8 @@ class NotificationHelper(private val context: Context) {
         val notificationId = activity.id.hashCode()
 
         val appIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_TARGET_TAB, MainActivity.TAB_ACTIVITIES)
         }
         val appPendingIntent = PendingIntent.getActivity(
             context,
@@ -261,12 +270,23 @@ class NotificationHelper(private val context: Context) {
     ) {
         val notificationId = 10002
         val appIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_TARGET_TAB, MainActivity.TAB_ACTIVITIES)
         }
         val appPendingIntent = PendingIntent.getActivity(
             context,
             notificationId,
             appIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val lmsIntent = VuLmsWebViewActivity.createIntent(context, VuLmsWebViewSecurity.DEFAULT_HOME_URL).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val lmsPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId + 2,
+            lmsIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -301,6 +321,7 @@ class NotificationHelper(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(appPendingIntent)
             .setAutoCancel(true)
+            .addAction(android.R.drawable.ic_menu_view, "Open LMS", lmsPendingIntent)
             .addAction(android.R.drawable.ic_popup_sync, "Resync LMS", resyncPendingIntent)
 
         if (!prefs.isAlarmSoundEnabled()) {
@@ -319,12 +340,23 @@ class NotificationHelper(private val context: Context) {
     ) {
         val notificationId = 10001
         val appIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_TARGET_TAB, MainActivity.TAB_ACTIVITIES)
         }
         val appPendingIntent = PendingIntent.getActivity(
             context,
             notificationId,
             appIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val lmsIntent = VuLmsWebViewActivity.createIntent(context, VuLmsWebViewSecurity.DEFAULT_HOME_URL).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val lmsPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId + 2,
+            lmsIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -363,6 +395,7 @@ class NotificationHelper(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(appPendingIntent)
             .setAutoCancel(true)
+            .addAction(android.R.drawable.ic_menu_view, "Open LMS", lmsPendingIntent)
             .addAction(android.R.drawable.ic_popup_sync, "Resync LMS", resyncPendingIntent)
 
         if (!prefs.isAlarmSoundEnabled()) {
@@ -372,6 +405,152 @@ class NotificationHelper(private val context: Context) {
         }
 
         notificationManager.notify(notificationId, builder.build())
+    }
+
+    fun showFeeChallanNotification(
+        challan: ChallanEntity,
+        kind: FeeAlertKind,
+        isUrgentAlarm: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        if (challan.isPaid) return
+        val prefs = com.example.data.local.PreferencesManager(context)
+        if (!prefs.isNotificationsEnabled()) return
+
+        // Overdue and tomorrow notifications never trigger loud urgent alarms.
+        val effectiveUrgent = isUrgentAlarm && kind == FeeAlertKind.DUE_TODAY
+        createNotificationChannels()
+        val channelId = if (effectiveUrgent) CHANNEL_URGENT_ID else activeDeadlineChannelId(prefs)
+        val notificationId = feeNotificationId(challan.challanNo)
+
+        val feesTabIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_TARGET_TAB, MainActivity.TAB_FEES)
+        }
+        val feesTabPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            feesTabIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val accountBookIntent = VuLmsWebViewActivity.createIntent(
+            context,
+            VuLmsWebViewSecurity.ACCOUNT_BOOK_URL
+        ).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val accountBookPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId + 1,
+            accountBookIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val resyncIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = NotificationActionReceiver.ACTION_RESYNC
+            putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+        }
+        val resyncPendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId + 2,
+            resyncIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val challanLabel = challan.challanType.ifBlank { "VU Fee Challan" }
+        val amountSegment = if (challan.payableAmount.isNotBlank()) "PKR ${challan.payableAmount} • " else ""
+        val dueDisplay = challan.dueDate.ifBlank { "Check Account Book" }
+
+        val title = when (kind) {
+            FeeAlertKind.DUE_TODAY -> if (effectiveUrgent) {
+                "🚨 URGENT FEE DUE TODAY: #${challan.challanNo}"
+            } else {
+                "💳 Fee Due Today: #${challan.challanNo}"
+            }
+            FeeAlertKind.DUE_TOMORROW -> "📅 Fee Due Tomorrow: #${challan.challanNo}"
+            FeeAlertKind.OVERDUE -> "⚠️ Overdue Fee Challan: #${challan.challanNo}"
+        }
+
+        val summaryLine = when (kind) {
+            FeeAlertKind.DUE_TODAY -> "$challanLabel • ${amountSegment}Due today ($dueDisplay)"
+            FeeAlertKind.DUE_TOMORROW -> "$challanLabel • ${amountSegment}Due tomorrow ($dueDisplay)"
+            FeeAlertKind.OVERDUE -> "$challanLabel • ${amountSegment}Was due $dueDisplay"
+        }
+
+        val bigBody = buildString {
+            append(challanLabel)
+            append("\nChallan #: ").append(challan.challanNo)
+            if (challan.payableAmount.isNotBlank()) {
+                append("\nPayable Amount: PKR ").append(challan.payableAmount)
+            }
+            append("\nDue Date: ").append(dueDisplay)
+            when (kind) {
+                FeeAlertKind.DUE_TODAY -> append("\nStatus: Due today — pay to avoid late fee.")
+                FeeAlertKind.DUE_TOMORROW -> append("\nStatus: Due tomorrow — prepare payment.")
+                FeeAlertKind.OVERDUE -> append("\nStatus: Overdue — please pay soon or verify in Account Book.")
+            }
+        }
+
+        val accentColor = when (kind) {
+            FeeAlertKind.DUE_TODAY, FeeAlertKind.OVERDUE -> COLOR_URGENT_RED
+            FeeAlertKind.DUE_TOMORROW -> COLOR_INFO_CYAN
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_notification_vu_bell)
+            .setColor(accentColor)
+            .setContentTitle(title)
+            .setContentText(summaryLine)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigBody))
+            .setPriority(if (effectiveUrgent) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (effectiveUrgent) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(feesTabPendingIntent)
+            .setAutoCancel(true)
+            .addAction(android.R.drawable.ic_menu_view, "Open Account Book", accountBookPendingIntent)
+            .addAction(android.R.drawable.ic_popup_sync, "Resync LMS", resyncPendingIntent)
+
+        val allowUrgentSoundOverAppMute = effectiveUrgent && prefs.isOverrideMuteForUrgentAlarmEnabled()
+        if (!prefs.isAlarmSoundEnabled() && !allowUrgentSoundOverAppMute) {
+            builder.setSilent(true)
+        } else if (!effectiveUrgent) {
+            builder.setSound(resolveNotificationToneUri(prefs))
+        }
+
+        if (effectiveUrgent && prefs.isUrgentAlarmEnabled()) {
+            val alarmTitle = buildString {
+                append(challanLabel)
+                append(" (#").append(challan.challanNo)
+                if (challan.payableAmount.isNotBlank()) {
+                    append(" • PKR ").append(challan.payableAmount)
+                }
+                append(")")
+            }
+            val fullScreenIntent = Intent(context, UrgentAlarmActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(UrgentAlarmActivity.EXTRA_ACTIVITY_ID, "fee_challan_${challan.challanNo}")
+                putExtra(UrgentAlarmActivity.EXTRA_IS_FEE_CHALLAN, true)
+                putExtra(UrgentAlarmActivity.EXTRA_CHALLAN_NO, challan.challanNo)
+                putExtra(UrgentAlarmActivity.EXTRA_ACTIVITY_TITLE, alarmTitle)
+                putExtra(UrgentAlarmActivity.EXTRA_COURSE_CODE, "FEE CHALLAN")
+                putExtra(UrgentAlarmActivity.EXTRA_END_DATE, challan.dueDateMillis() ?: nowMillis)
+                putExtra(UrgentAlarmActivity.EXTRA_URL, VuLmsWebViewSecurity.ACCOUNT_BOOK_URL)
+            }
+            val fullScreenPendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId + 3,
+                fullScreenIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.setFullScreenIntent(fullScreenPendingIntent, true)
+        }
+
+        notificationManager.notify(notificationId, builder.build())
+    }
+
+    fun cancelFeeNotification(challanNo: String) {
+        if (challanNo.isBlank()) return
+        notificationManager.cancel(feeNotificationId(challanNo))
     }
 
     fun showResyncConfirmationNotification(
@@ -512,5 +691,8 @@ class NotificationHelper(private val context: Context) {
         const val CHANNEL_REMOTE_ANNOUNCEMENTS_ID = "channel_vu_remote_announcements"
         const val COLOR_INFO_CYAN = 0xFF36A3F7.toInt()
         const val COLOR_URGENT_RED = 0xFFF4516C.toInt()
+
+        fun feeNotificationId(challanNo: String): Int =
+            30000 + (challanNo.hashCode() and 0x7FFF)
     }
 }

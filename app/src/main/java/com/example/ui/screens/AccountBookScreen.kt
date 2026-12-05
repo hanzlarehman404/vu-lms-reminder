@@ -92,9 +92,15 @@ fun AccountBookScreen(
     syncMessage: String? = null,
     onClearSyncMessage: () -> Unit = {},
     onPreparePaymentSession: suspend (ChallanEntity) -> ChallanEntity = { it },
+    onOpenAccountBook: (() -> Unit)? = null,
     onSyncNow: () -> Unit
 ) {
     val context = LocalContext.current
+    val openAccountBookAction: () -> Unit = onOpenAccountBook ?: {
+        context.startActivity(
+            VuLmsWebViewActivity.createIntent(context, VuLmsWebViewSecurity.ACCOUNT_BOOK_URL)
+        )
+    }
     val scope = rememberCoroutineScope()
     // Pending selected by default
     var selectedFilter by remember { mutableStateOf("Pending") } // "Pending", "All", "Paid"
@@ -361,7 +367,7 @@ fun AccountBookScreen(
             item {
                 ChallanCountdownTimerCard(
                     challan = nearestUpcomingChallan,
-                    onPay1Bill = { ch -> selected1BillChallan = ch }
+                    onOpenAccountBook = openAccountBookAction
                 )
             }
 
@@ -547,7 +553,7 @@ fun AccountBookScreen(
 @Composable
 private fun ChallanCountdownTimerCard(
     challan: ChallanEntity?,
-    onPay1Bill: (ChallanEntity) -> Unit
+    onOpenAccountBook: () -> Unit
 ) {
     if (challan == null) {
         Card(
@@ -582,6 +588,8 @@ private fun ChallanCountdownTimerCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.height(14.dp))
+                OpenAccountBookButton(onClick = onOpenAccountBook)
             }
         }
         return
@@ -693,32 +701,40 @@ private fun ChallanCountdownTimerCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Button(
-                    onClick = { onPay1Bill(challan) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 46.dp)
-                        .testTag("fee_countdown_pay_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = VuGreenPrimary,
-                        contentColor = Color.White
-                    ),
-                    shape = CircleShape
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountBalance,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Pay via 1Bill Now",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp
-                    )
-                }
+                OpenAccountBookButton(onClick = onOpenAccountBook)
             }
         }
+    }
+}
+
+@Composable
+private fun OpenAccountBookButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .testTag("fee_open_account_book_button"),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = VuInfoCyan,
+            contentColor = Color.White
+        ),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.OpenInBrowser,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "Open Account Book",
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp
+        )
     }
 }
 

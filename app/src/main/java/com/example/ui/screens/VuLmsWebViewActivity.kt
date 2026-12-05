@@ -49,10 +49,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,11 +78,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -115,9 +119,15 @@ sealed class LmsAuthUiState {
 
 object VuLmsWebViewSecurity {
     const val DEFAULT_HOME_URL = "https://vulms.vu.edu.pk/Home.aspx"
+    const val ACCOUNT_BOOK_URL = "https://vulms.vu.edu.pk/AccountBook/AccountBook.aspx"
     const val LOGIN_PAGE_URL = "https://vulms.vu.edu.pk/LMS_LP.aspx"
     const val MAX_AUTO_REAUTH_ATTEMPTS = 1
     const val MAX_RENDERER_RECOVERIES = 1
+    const val DESKTOP_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+    fun resolveUserAgent(isDesktopView: Boolean): String =
+        if (isDesktopView) DESKTOP_USER_AGENT else VuLmsNetworkService.USER_AGENT
 
     fun sanitizeVuUrl(rawUrl: String?): String {
         val trimmed = rawUrl?.trim().orEmpty()
@@ -199,7 +209,7 @@ class VuLmsWebViewActivity : ComponentActivity() {
     private var pendingLoadUrl by mutableStateOf(VuLmsWebViewSecurity.DEFAULT_HOME_URL)
     private var lastKnownVuUrl: String = VuLmsWebViewSecurity.DEFAULT_HOME_URL
     private var currentUrl by mutableStateOf(VuLmsWebViewSecurity.DEFAULT_HOME_URL)
-    private var pageTitle by mutableStateOf("VU LMS")
+    private var isDesktopView by mutableStateOf(false)
     private var isPageLoading by mutableStateOf(false)
     private var loadProgress by mutableIntStateOf(0)
     private var pageError by mutableStateOf<String?>(null)
@@ -242,8 +252,7 @@ class VuLmsWebViewActivity : ComponentActivity() {
 
                 VuLmsWebViewScreen(
                     authState = authState,
-                    currentUrl = currentUrl,
-                    pageTitle = pageTitle,
+                    isDesktopView = isDesktopView,
                     isPageLoading = isPageLoading,
                     loadProgress = loadProgress,
                     pageError = pageError,
@@ -285,6 +294,9 @@ class VuLmsWebViewActivity : ComponentActivity() {
                         isPageLoading = false
                         canGoBack = view?.canGoBack() == true
                         canGoForward = view?.canGoForward() == true
+                        if (isDesktopView && view != null) {
+                            applyDesktopViewportOverride(view)
+                        }
                         if (!url.isNullOrBlank()) {
                             currentUrl = url
                             if (!allowManualLoginPage && VuLmsWebViewSecurity.isLoginRedirectUrl(url)) {
@@ -307,11 +319,6 @@ class VuLmsWebViewActivity : ComponentActivity() {
                     },
                     onProgressChanged = { progress ->
                         loadProgress = progress
-                    },
-                    onTitleChanged = { title ->
-                        if (!title.isNullOrBlank()) {
-                            pageTitle = title
-                        }
                     },
                     onReceivedError = { message ->
                         isPageLoading = false
@@ -354,6 +361,17 @@ class VuLmsWebViewActivity : ComponentActivity() {
                             rendererRecoveryAttempts = 0
                             allowManualLoginPage = false
                             performFreshSignInAndLoad(homeUrl)
+                        }
+                    },
+                    onToggleViewMode = {
+                        val nextDesktop = !isDesktopView
+                        isDesktopView = nextDesktop
+                        webViewRef?.let { view ->
+                            configureWebViewViewportMode(view, nextDesktop)
+                            if (authState is LmsAuthUiState.Ready) {
+                                pageError = null
+                                view.reload()
+                            }
                         }
                     },
                     onOpenExternal = {
@@ -640,8 +658,7 @@ class VuLmsWebViewActivity : ComponentActivity() {
 @Composable
 fun VuLmsWebViewScreen(
     authState: LmsAuthUiState,
-    currentUrl: String,
-    pageTitle: String,
+    isDesktopView: Boolean = false,
     isPageLoading: Boolean,
     loadProgress: Int,
     pageError: String?,
@@ -657,7 +674,6 @@ fun VuLmsWebViewScreen(
     onPageStarted: (String?) -> Unit,
     onPageFinished: (WebView?, String?) -> Unit,
     onProgressChanged: (Int) -> Unit,
-    onTitleChanged: (String?) -> Unit,
     onReceivedError: (String) -> Unit,
     onReceivedSslError: (String) -> Unit,
     onRenderProcessGone: (WebView?, Boolean) -> Unit,
@@ -666,6 +682,7 @@ fun VuLmsWebViewScreen(
     onForward: () -> Unit,
     onRefresh: () -> Unit,
     onHome: () -> Unit,
+    onToggleViewMode: () -> Unit = {},
     onOpenExternal: () -> Unit,
     onRetryAuth: () -> Unit,
     onManualSignInOnPage: () -> Unit
@@ -694,7 +711,7 @@ fun VuLmsWebViewScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .padding(horizontal = 2.dp),
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CompactToolbarIconButton(
@@ -730,24 +747,14 @@ fun VuLmsWebViewScreen(
                         testTag = "lms_webview_home_button"
                     )
 
-                    Text(
-                        text = pageTitle.ifBlank { currentUrl },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 6.dp)
-                            .testTag("lms_webview_title")
-                    )
+                    Spacer(modifier = Modifier.weight(1f))
 
-                    CompactToolbarIconButton(
-                        icon = Icons.Default.OpenInBrowser,
-                        contentDescription = "Open in External Browser",
-                        onClick = onOpenExternal,
-                        testTag = "lms_webview_external_button"
+                    ViewModeToggleChip(
+                        isDesktopView = isDesktopView,
+                        onClick = onToggleViewMode,
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .testTag("lms_webview_view_mode_button")
                     )
                 }
 
@@ -818,19 +825,11 @@ fun VuLmsWebViewScreen(
                                 settings.allowFileAccessFromFileURLs = false
                                 @Suppress("DEPRECATION")
                                 settings.allowUniversalAccessFromFileURLs = false
-                                settings.loadWithOverviewMode = true
-                                settings.useWideViewPort = true
-                                settings.builtInZoomControls = true
-                                settings.displayZoomControls = false
-                                settings.userAgentString = VuLmsNetworkService.USER_AGENT
+                                configureWebViewViewportMode(this, isDesktopView)
 
                                 webChromeClient = object : WebChromeClient() {
                                     override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                         onProgressChanged(newProgress)
-                                    }
-
-                                    override fun onReceivedTitle(view: WebView?, title: String?) {
-                                        onTitleChanged(title)
                                     }
                                 }
 
@@ -899,6 +898,10 @@ fun VuLmsWebViewScreen(
                         update = { view ->
                             localWebView = view
                             onWebViewCreated(view)
+                            val expectedUa = VuLmsWebViewSecurity.resolveUserAgent(isDesktopView)
+                            if (view.settings.userAgentString != expectedUa) {
+                                configureWebViewViewportMode(view, isDesktopView)
+                            }
                         },
                         onRelease = { view ->
                             if (localWebView === view) {
@@ -1040,6 +1043,92 @@ fun VuLmsWebViewScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ViewModeToggleChip(
+    isDesktopView: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (isDesktopView) {
+        VuInfoCyan.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    }
+    val borderColor = if (isDesktopView) {
+        VuInfoCyan.copy(alpha = 0.65f)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    }
+    val contentColor = if (isDesktopView) {
+        VuInfoCyan
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val icon = if (isDesktopView) Icons.Default.Smartphone else Icons.Default.DesktopWindows
+    val label = if (isDesktopView) "Mobile" else "Desktop"
+    val description = if (isDesktopView) "Switch to Mobile View" else "Switch to Desktop View"
+
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (isDesktopView) FontWeight.Bold else FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+private fun configureWebViewViewportMode(view: WebView, isDesktopView: Boolean) {
+    view.settings.loadWithOverviewMode = true
+    view.settings.useWideViewPort = true
+    view.settings.builtInZoomControls = true
+    view.settings.displayZoomControls = false
+    view.settings.textZoom = 100
+    view.settings.userAgentString = VuLmsWebViewSecurity.resolveUserAgent(isDesktopView)
+    view.setInitialScale(0)
+}
+
+private fun applyDesktopViewportOverride(view: WebView) {
+    val script = """
+        (function() {
+            var meta = document.querySelector('meta[name="viewport"]');
+            if (meta) {
+                meta.setAttribute('content', 'width=1280');
+            } else {
+                meta = document.createElement('meta');
+                meta.name = 'viewport';
+                meta.content = 'width=1280';
+                if (document.head) {
+                    document.head.appendChild(meta);
+                }
+            }
+        })();
+    """.trimIndent()
+    runCatching { view.evaluateJavascript(script, null) }
 }
 
 @Composable

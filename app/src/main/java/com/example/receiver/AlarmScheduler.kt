@@ -222,6 +222,43 @@ class AlarmScheduler(private val context: Context) {
         scheduleAlarmCompat(triggerTime, pi)
     }
 
+    fun scheduleFeeSnooze(challanNo: String, delayMinutes: Int = 30) {
+        val cleanNo = challanNo.trim()
+        if (cleanNo.isEmpty()) return
+        val triggerTime = System.currentTimeMillis() + (delayMinutes * 60 * 1000L)
+        val requestCode = (cleanNo.hashCode() xor 7777).coerceAtLeast(0)
+        val intent = Intent(context, AlarmBroadcastReceiver::class.java).apply {
+            action = AlarmBroadcastReceiver.ACTION_FEE_ALARM
+            putExtra(AlarmBroadcastReceiver.EXTRA_CHALLAN_NO, cleanNo)
+            putExtra(AlarmBroadcastReceiver.EXTRA_IS_URGENT, true)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        scheduleAlarmCompat(triggerTime, pi)
+    }
+
+    fun cancelAlarmsForFeeChallan(challanNo: String) {
+        val cleanNo = challanNo.trim()
+        if (cleanNo.isEmpty()) return
+        val requestCode = (cleanNo.hashCode() xor 7777).coerceAtLeast(0)
+        val intent = Intent(context, AlarmBroadcastReceiver::class.java).apply {
+            action = AlarmBroadcastReceiver.ACTION_FEE_ALARM
+        }
+        PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )?.let { pi ->
+            alarmManager.cancel(pi)
+            pi.cancel()
+        }
+    }
+
     private fun scheduleAlarmCompat(triggerTime: Long, pendingIntent: PendingIntent) {
         try {
             val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

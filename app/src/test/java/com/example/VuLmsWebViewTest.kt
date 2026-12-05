@@ -226,20 +226,30 @@ class VuLmsWebViewTest {
     }
 
     @Test
-    fun `VuLmsWebViewScreen displays compact icon toolbar and triggers callbacks`() {
+    fun `resolveUserAgent switches cleanly between mobile and desktop user agents`() {
+        val mobileUa = VuLmsWebViewSecurity.resolveUserAgent(isDesktopView = false)
+        val desktopUa = VuLmsWebViewSecurity.resolveUserAgent(isDesktopView = true)
+
+        assertTrue(mobileUa.contains("Mobile"))
+        assertFalse(desktopUa.contains("Mobile"))
+        assertTrue(desktopUa.contains("Windows NT"))
+    }
+
+    @Test
+    fun `VuLmsWebViewScreen hides title and external button and toggles mobile desktop view`() {
         var closed = false
         var backed = false
         var forwarded = false
         var refreshed = false
         var homed = false
-        var openedExternal = false
+        var toggledCount = 0
+        val isDesktopState = androidx.compose.runtime.mutableStateOf(false)
 
         composeRule.setContent {
             VuLmsTheme {
                 VuLmsWebViewScreen(
                     authState = LmsAuthUiState.Authenticating,
-                    currentUrl = VuLmsWebViewSecurity.DEFAULT_HOME_URL,
-                    pageTitle = "VU LMS Home",
+                    isDesktopView = isDesktopState.value,
                     isPageLoading = false,
                     loadProgress = 0,
                     pageError = null,
@@ -253,7 +263,6 @@ class VuLmsWebViewTest {
                     onPageStarted = {},
                     onPageFinished = { _, _ -> },
                     onProgressChanged = {},
-                    onTitleChanged = {},
                     onReceivedError = {},
                     onReceivedSslError = {},
                     onRenderProcessGone = { _, _ -> },
@@ -262,7 +271,11 @@ class VuLmsWebViewTest {
                     onForward = { forwarded = true },
                     onRefresh = { refreshed = true },
                     onHome = { homed = true },
-                    onOpenExternal = { openedExternal = true },
+                    onToggleViewMode = {
+                        toggledCount++
+                        isDesktopState.value = !isDesktopState.value
+                    },
+                    onOpenExternal = {},
                     onRetryAuth = {},
                     onManualSignInOnPage = {}
                 )
@@ -273,19 +286,30 @@ class VuLmsWebViewTest {
         composeRule.onNodeWithTag("lms_webview_auth_loading").assertIsDisplayed()
         composeRule.onNodeWithText("Signing in to VU LMS...").assertIsDisplayed()
 
+        // Title and external browser toolbar button are removed
+        composeRule.onNodeWithTag("lms_webview_title").assertDoesNotExist()
+        composeRule.onNodeWithTag("lms_webview_external_button").assertDoesNotExist()
+
         composeRule.onNodeWithTag("lms_webview_close_button").performClick()
         composeRule.onNodeWithTag("lms_webview_back_button").performClick()
         composeRule.onNodeWithTag("lms_webview_forward_button").performClick()
         composeRule.onNodeWithTag("lms_webview_refresh_button").performClick()
         composeRule.onNodeWithTag("lms_webview_home_button").performClick()
-        composeRule.onNodeWithTag("lms_webview_external_button").performClick()
+
+        // View mode toggle starts in Mobile (offers "Desktop") and toggles to Desktop (offers "Mobile")
+        composeRule.onNodeWithTag("lms_webview_view_mode_button").assertIsDisplayed()
+        composeRule.onNodeWithText("Desktop").assertIsDisplayed()
+        composeRule.onNodeWithTag("lms_webview_view_mode_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Mobile").assertIsDisplayed()
 
         assertTrue(closed)
         assertTrue(backed)
         assertTrue(forwarded)
         assertTrue(refreshed)
         assertTrue(homed)
-        assertTrue(openedExternal)
+        assertEquals(1, toggledCount)
+        assertTrue(isDesktopState.value)
     }
 
     @Test
@@ -299,8 +323,6 @@ class VuLmsWebViewTest {
                     authState = LmsAuthUiState.LoopStoppedError(
                         "VU LMS returned to the sign-in page again."
                     ),
-                    currentUrl = VuLmsWebViewSecurity.LOGIN_PAGE_URL,
-                    pageTitle = "VU LMS",
                     isPageLoading = false,
                     loadProgress = 0,
                     pageError = null,
@@ -314,7 +336,6 @@ class VuLmsWebViewTest {
                     onPageStarted = {},
                     onPageFinished = { _, _ -> },
                     onProgressChanged = {},
-                    onTitleChanged = {},
                     onReceivedError = {},
                     onReceivedSslError = {},
                     onRenderProcessGone = { _, _ -> },
@@ -350,8 +371,6 @@ class VuLmsWebViewTest {
                     authState = LmsAuthUiState.RendererCrashedError(
                         "The embedded browser stopped while loading this page."
                     ),
-                    currentUrl = VuLmsWebViewSecurity.DEFAULT_HOME_URL,
-                    pageTitle = "VU LMS",
                     isPageLoading = false,
                     loadProgress = 0,
                     pageError = null,
@@ -365,7 +384,6 @@ class VuLmsWebViewTest {
                     onPageStarted = {},
                     onPageFinished = { _, _ -> },
                     onProgressChanged = {},
-                    onTitleChanged = {},
                     onReceivedError = {},
                     onReceivedSslError = {},
                     onRenderProcessGone = { _, _ -> },

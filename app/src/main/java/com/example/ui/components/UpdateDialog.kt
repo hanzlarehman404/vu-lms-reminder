@@ -576,27 +576,28 @@ private fun VersionComparisonCard(
             }
 
             if (updateInfo.releaseName.isNotBlank() || publishedLabel.isNotBlank()) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     if (updateInfo.releaseName.isNotBlank()) {
                         Text(
                             text = "Release: ${updateInfo.releaseName}",
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            lineHeight = 16.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("update_release_name_text")
                         )
                     }
                     if (publishedLabel.isNotBlank()) {
                         Text(
                             text = "Published $publishedLabel",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("update_published_date_text")
                         )
                     }
                 }

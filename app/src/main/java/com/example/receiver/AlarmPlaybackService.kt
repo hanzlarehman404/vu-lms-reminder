@@ -33,7 +33,9 @@ data class AlarmPlaybackMetadata(
     val title: String = "Urgent Deadline Approaching!",
     val courseCode: String = "VU COURSE",
     val endDate: Long = System.currentTimeMillis(),
-    val url: String = ""
+    val url: String = "",
+    val isFeeChallan: Boolean = false,
+    val challanNo: String = ""
 )
 
 interface AlarmTonePlayer {
@@ -551,7 +553,9 @@ class AlarmPlaybackService : Service() {
                         UrgentAlarmActivity.EXTRA_END_DATE,
                         System.currentTimeMillis()
                     ) ?: System.currentTimeMillis(),
-                    url = intent?.getStringExtra(UrgentAlarmActivity.EXTRA_URL).orEmpty()
+                    url = intent?.getStringExtra(UrgentAlarmActivity.EXTRA_URL).orEmpty(),
+                    isFeeChallan = intent?.getBooleanExtra(UrgentAlarmActivity.EXTRA_IS_FEE_CHALLAN, false) == true,
+                    challanNo = intent?.getStringExtra(UrgentAlarmActivity.EXTRA_CHALLAN_NO).orEmpty()
                 )
                 latestMetadata = metadata
 
@@ -629,6 +633,8 @@ class AlarmPlaybackService : Service() {
             putExtra(UrgentAlarmActivity.EXTRA_COURSE_CODE, metadata.courseCode)
             putExtra(UrgentAlarmActivity.EXTRA_END_DATE, metadata.endDate)
             putExtra(UrgentAlarmActivity.EXTRA_URL, metadata.url)
+            putExtra(UrgentAlarmActivity.EXTRA_IS_FEE_CHALLAN, metadata.isFeeChallan)
+            putExtra(UrgentAlarmActivity.EXTRA_CHALLAN_NO, metadata.challanNo)
         }
         val contentPendingIntent = PendingIntent.getActivity(
             this,
@@ -681,6 +687,8 @@ class AlarmPlaybackService : Service() {
                 putExtra(UrgentAlarmActivity.EXTRA_COURSE_CODE, metadata.courseCode)
                 putExtra(UrgentAlarmActivity.EXTRA_END_DATE, metadata.endDate)
                 putExtra(UrgentAlarmActivity.EXTRA_URL, metadata.url)
+                putExtra(UrgentAlarmActivity.EXTRA_IS_FEE_CHALLAN, metadata.isFeeChallan)
+                putExtra(UrgentAlarmActivity.EXTRA_CHALLAN_NO, metadata.challanNo)
             }
         }
 

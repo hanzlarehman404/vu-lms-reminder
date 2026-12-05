@@ -54,6 +54,8 @@ class UrgentAlarmActivity : ComponentActivity() {
     private var courseCodeState by mutableStateOf("VU COURSE")
     private var endDateState by mutableLongStateOf(System.currentTimeMillis())
     private var urlState by mutableStateOf("")
+    private var isFeeChallanState by mutableStateOf(false)
+    private var challanNoState by mutableStateOf("")
 
     private val playbackStoppedReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -90,13 +92,18 @@ class UrgentAlarmActivity : ComponentActivity() {
                     title = titleState,
                     courseCode = courseCodeState,
                     endDate = endDateState,
+                    isFeeChallan = isFeeChallanState,
                     onDismiss = {
                         AlarmPlaybackCoordinator.stopAlarm(this, reason = "user_dismissed")
                         finish()
                     },
                     onSnooze = { minutes ->
                         AlarmPlaybackCoordinator.stopAlarm(this, reason = "snoozed")
-                        AlarmScheduler(this).scheduleSnooze(activityIdState, minutes)
+                        if (isFeeChallanState && challanNoState.isNotBlank()) {
+                            AlarmScheduler(this).scheduleFeeSnooze(challanNoState, minutes)
+                        } else {
+                            AlarmScheduler(this).scheduleSnooze(activityIdState, minutes)
+                        }
                         finish()
                     },
                     onOkAndResync = {
@@ -115,7 +122,14 @@ class UrgentAlarmActivity : ComponentActivity() {
                     onOpenLms = {
                         AlarmPlaybackCoordinator.stopAlarm(this, reason = "open_lms")
                         try {
-                            startActivity(VuLmsWebViewActivity.createIntent(this, urlState))
+                            val targetUrl = urlState.ifBlank {
+                                if (isFeeChallanState) {
+                                    com.example.ui.screens.VuLmsWebViewSecurity.ACCOUNT_BOOK_URL
+                                } else {
+                                    com.example.ui.screens.VuLmsWebViewSecurity.DEFAULT_HOME_URL
+                                }
+                            }
+                            startActivity(VuLmsWebViewActivity.createIntent(this, targetUrl))
                         } catch (_: Exception) {
                         }
                         finish()
@@ -165,10 +179,12 @@ class UrgentAlarmActivity : ComponentActivity() {
 
     private fun applyIntentMetadataAndStartPlayback(targetIntent: Intent) {
         val activityId = targetIntent.getStringExtra(EXTRA_ACTIVITY_ID).orEmpty()
+        val isFeeChallan = targetIntent.getBooleanExtra(EXTRA_IS_FEE_CHALLAN, false)
+        val challanNo = targetIntent.getStringExtra(EXTRA_CHALLAN_NO).orEmpty()
         val title = targetIntent.getStringExtra(EXTRA_ACTIVITY_TITLE).orEmpty()
-            .ifEmpty { "Urgent Deadline Approaching!" }
+            .ifEmpty { if (isFeeChallan) "Urgent Fee Challan Due Today!" else "Urgent Deadline Approaching!" }
         val courseCode = targetIntent.getStringExtra(EXTRA_COURSE_CODE).orEmpty()
-            .ifEmpty { "VU COURSE" }
+            .ifEmpty { if (isFeeChallan) "FEE CHALLAN" else "VU COURSE" }
         val endDate = targetIntent.getLongExtra(EXTRA_END_DATE, System.currentTimeMillis())
         val url = targetIntent.getStringExtra(EXTRA_URL).orEmpty()
 
@@ -177,6 +193,8 @@ class UrgentAlarmActivity : ComponentActivity() {
         courseCodeState = courseCode
         endDateState = endDate
         urlState = url
+        isFeeChallanState = isFeeChallan
+        challanNoState = challanNo
 
         AlarmPlaybackCoordinator.startOrUpdateAlarm(
             context = this,
@@ -185,7 +203,9 @@ class UrgentAlarmActivity : ComponentActivity() {
                 title = title,
                 courseCode = courseCode,
                 endDate = endDate,
-                url = url
+                url = url,
+                isFeeChallan = isFeeChallan,
+                challanNo = challanNo
             )
         )
     }
@@ -196,6 +216,8 @@ class UrgentAlarmActivity : ComponentActivity() {
         const val EXTRA_COURSE_CODE = "extra_course_code"
         const val EXTRA_END_DATE = "extra_end_date"
         const val EXTRA_URL = "extra_url"
+        const val EXTRA_IS_FEE_CHALLAN = "extra_is_fee_challan"
+        const val EXTRA_CHALLAN_NO = "extra_challan_no"
     }
 }
 
@@ -204,6 +226,7 @@ fun UrgentAlarmScreen(
     title: String,
     courseCode: String,
     endDate: Long,
+    isFeeChallan: Boolean = false,
     onDismiss: () -> Unit,
     onSnooze: (Int) -> Unit,
     onOkAndResync: () -> Unit,
@@ -262,7 +285,7 @@ fun UrgentAlarmScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF3B30))
                 ) {
                     Text(
-                        text = "🚨 DEADLINE TODAY 🚨",
+                        text = if (isFeeChallan) "🚨 FEE DUE TODAY 🚨" else "🚨 DEADLINE TODAY 🚨",
                         color = Color(0xFFFF453A),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
@@ -374,7 +397,11 @@ fun UrgentAlarmScreen(
                 ) {
                     Icon(Icons.Default.OpenInBrowser, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open VU LMS", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(
+                        text = if (isFeeChallan) "Open Account Book" else "Open VU LMS",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
                 }
 
                 Row(

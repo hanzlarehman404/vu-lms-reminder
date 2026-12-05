@@ -123,4 +123,50 @@ class UpdateCheckUiTest {
         composeRule.onNodeWithTag("update_apk_sha256_text").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("update_download_button").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun `long release name renders in full without single-line ellipsis below version cards`() {
+        val longReleaseName = "v2.2.0 - Official Release with Desktop LMS View & Full Alarm Recovery"
+        val info = AppUpdateInfo(
+            version = "2.2.0",
+            versionCode = 4,
+            releaseName = longReleaseName,
+            releaseNotes = listOf("Desktop browser toggle"),
+            downloadUrl = "https://github.com/hanzlarehman404/vu-lms-reminder/releases/download/v2.2.0/app.apk",
+            sha256 = sampleApkSha256,
+            certificateSha256 = officialCertSha256,
+            publishedAt = "2026-12-04T00:00:00Z"
+        )
+
+        composeRule.setContent {
+            VuLmsTheme {
+                ManualUpdateStatusDialog(
+                    result = ManualUpdateResult.UpToDate(
+                        updateInfo = info,
+                        installedVersion = "2.2.0",
+                        installedVersionCode = 4
+                    ),
+                    onRetry = {},
+                    onDismiss = {},
+                    installedCertificateSha256Provider = { officialCertSha256 }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val releaseNode = composeRule.onNodeWithTag("update_release_name_text")
+        releaseNode.assertIsDisplayed()
+        composeRule.onNodeWithText("Release: $longReleaseName").assertIsDisplayed()
+        composeRule.onNodeWithTag("update_published_date_text").assertIsDisplayed()
+        val textLayoutResults = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeRule.onNodeWithTag("update_release_name_text")
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(textLayoutResults)
+        assertTrue("Expected text layout result for release name", textLayoutResults.isNotEmpty())
+        org.junit.Assert.assertFalse(
+            "Release name must not overflow or ellipsize",
+            textLayoutResults.first().hasVisualOverflow
+        )
+    }
 }

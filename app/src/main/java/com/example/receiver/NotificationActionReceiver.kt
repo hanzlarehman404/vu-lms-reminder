@@ -35,6 +35,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
                     ACTION_RESYNC -> {
                         repository.syncActivities()
+                        repository.getPreferences().getChallans()
+                            .filter { it.isPaid }
+                            .forEach { paid ->
+                                notificationHelper.cancelFeeNotification(paid.challanNo)
+                                alarmScheduler.cancelAlarmsForFeeChallan(paid.challanNo)
+                            }
                         Log.d(TAG, "Triggered resync from notification")
                     }
 

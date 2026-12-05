@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        applyTargetTabFromIntent(intent)
 
         setContent {
             val appThemeMode by viewModel.appTheme.collectAsStateWithLifecycle()
@@ -366,5 +368,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyTargetTabFromIntent(intent)
+    }
+
+    private fun applyTargetTabFromIntent(targetIntent: Intent?) {
+        val targetTab = targetIntent?.getIntExtra(EXTRA_TARGET_TAB, -1) ?: -1
+        if (targetTab in TAB_ACTIVITIES..TAB_SETTINGS) {
+            viewModel.selectTab(targetTab)
+            targetIntent?.removeExtra(EXTRA_TARGET_TAB)
+        }
+    }
+
+    companion object {
+        const val EXTRA_TARGET_TAB = "extra_target_tab"
+        const val TAB_ACTIVITIES = 0
+        const val TAB_TIMELINE = 1
+        const val TAB_FEES = 2
+        const val TAB_STUDENT = 3
+        const val TAB_SETTINGS = 4
     }
 }

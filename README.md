@@ -31,18 +31,6 @@ A privacy-first Android application for **Virtual University of Pakistan (VU)** 
 
 ---
 
-## Why This Exists
-
-VU's LMS presents several challenges for students:
-
-1. **Exclusive end dates** — The calendar API returns `end: "2026,11,06"` meaning midnight *entering* Nov 6 (actual deadline: Nov 5 23:59:59). The app corrects this automatically.
-2. **No completion webhook** — Finished assignments/quizzes/GDBs/practicals don't push updates. The app polls the Classic ToDo list on every sync to auto-mark completed work.
-3. **Single-session limit** — VU allows one active login per student. Background syncs may invalidate desktop sessions (documented behavior).
-4. **Credential sensitivity** — Student IDs and passwords must never leave the device or enter cloud backups.
-5. **TLS compatibility** — Android 12 lacks the Sectigo Root R46 CA used by `vu.edu.pk`; the app bundles it via network security config.
-
----
-
 ## Core Features
 
 ### Activity Dashboard
@@ -58,6 +46,7 @@ VU's LMS presents several challenges for students:
 - **Loop protection**: Max 1 auto-reauth attempt per launch; manual fallback on failure
 - **Error classification**: Distinguishes network/TLS errors from invalid credentials
 - **Navigation lockdown**: Only `https://*.vu.edu.pk` allowed; external schemes open in system browser
+- **Mobile / Desktop toggle**: Switch the in-app WebView user-agent between mobile and desktop layouts
 - **Full viewport**: Icon-only toolbar (Close, Back, Forward, Refresh, Home, Open Externally) + 2dp progress bar
 
 ### Daily Routine Alarms (AlarmManager + BootReceiver)
@@ -69,16 +58,21 @@ VU's LMS presents several challenges for students:
 
 - **Custom notification icon**: VU + bell vector, dynamically tinted (Info Cyan / Danger Red)
 - **Full-screen urgent alarm** (`UrgentAlarmActivity`): Lock-screen wake, looping audio/vibration, actions: Resync, Open LMS, Snooze 15m/30m, Dismiss
+- **Fee-challan alarms**: Scheduled reminders for unpaid challans with overdue throttling and urgent due-today alerts
 - **Ringtone picker** with preview/stop, reset-to-default, vibration-only mode; dynamic notification channels (API 26+)
 - **Permission diagnostics** in Settings: Battery optimization, Auto-run, `SCHEDULE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`
 
 ### Fee Challans & Account Book
 - **Filter pills**: All / Pending (default) / Due Soon / Overdue / Paid
 - **Status badges**: `Status: Unpaid` or `Paid: <date>` with challan number, PKR amount, countdown
+- **Scheduled fee reminders**: Automatic alarms for unpaid challans with overdue throttling, urgent due-today alarms, and snooze support (15m/30m)
+- **One-click account access**: Open the Account Book directly from notifications and in-app actions without re-entering credentials
+- **Mobile / Desktop WebView toggle**: Switch the in-app browser user-agent between mobile and desktop layouts for the payment portal
 - **Three payment paths**:
   1. **1Bill voucher**: Copies `100225047 + ChallanNo` with banking instructions (Easypaisa, JazzCash, SadaPay, NayaPay, HBL, Meezan, Bank Alfalah, all 1BILL partners)
   2. **Print Challan**: Previews/shares printable voucher via `ChallanPrintPreview.aspx`
   3. **Card (Visa/MasterCard)**: Refreshes session tokens → opens `IPG/Payment.aspx` with strict SSL + browser handoff
+- **Deep-linked notifications**: Fee and account-book notifications route directly to the relevant screen/action">
 
 ### Student Portal & Offline E-Card
 - **Academic profile**: Student ID, Name, Program, CGPA, Effective CGPA, Credits Earned/Exempted, Current Semester (from `CourseSelectionClosed.aspx`)
@@ -91,6 +85,7 @@ VU's LMS presents several challenges for students:
 - **Offline cache fallback** when network unavailable
 - **Dashboard banner** (scrolling) + configurable popups (`once_per_day`, `once_per_id`, `interval`, `always`)
 - **In-app docs**: Settings → "View Documentation & Details" fetches latest `README.md` from GitHub with built-in offline fallback
+- **Release-name display**: Improved version/release-name presentation in update checks and notification banners
 
 ---
 
@@ -218,6 +213,10 @@ cd vu-lms-reminder
 ## Configuration
 
 Create `.env` from `.env.example` for local builds:
+
+```bash
+cp .env.example .env
+```
 
 Release signing uses `signingConfigs.release` with:
 - `KEYSTORE_PATH` (env)
